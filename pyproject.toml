@@ -15,3 +15,6 @@ dev = [
     "pytest>=8.3.0",
     "httpx>=0.28.0",
 ]
+
+[tool.setuptools.packages.find]
+include = ["collector*", "server*", "exporter*"]
