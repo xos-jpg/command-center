@@ -1,0 +1,85 @@
+﻿{
+    "android-cli-plugin":  {
+                               "id":  "antigravity-plugins-official/plugin/android-cli-plugin",
+                               "marketplace":  "antigravity-plugins-official",
+                               "version":  "1.0.16625370"
+                           },
+    "chemistry":  {
+                      "id":  "antigravity-plugins-official/plugin/chemistry",
+                      "marketplace":  "antigravity-plugins-official",
+                      "version":  "1.0.2"
+                  },
+    "chrome-devtools-plugin":  {
+                                   "id":  "antigravity-plugins-official/plugin/chrome-devtools-plugin",
+                                   "marketplace":  "antigravity-plugins-official",
+                                   "version":  "1.10.1"
+                               },
+    "docusign":  {
+                     "id":  "antigravity-plugins-partners/plugin/docusign",
+                     "marketplace":  "antigravity-plugins-partners",
+                     "version":  "0.2.1"
+                 },
+    "gcalendar":  {
+                      "id":  "antigravity-plugins-official/plugin/gcalendar",
+                      "marketplace":  "antigravity-plugins-official",
+                      "version":  "0.0.9"
+                  },
+    "gdocs":  {
+                  "id":  "antigravity-plugins-official/plugin/gdocs",
+                  "marketplace":  "antigravity-plugins-official",
+                  "version":  "0.0.9"
+              },
+    "gdrive":  {
+                   "id":  "antigravity-plugins-official/plugin/gdrive",
+                   "marketplace":  "antigravity-plugins-official",
+                   "version":  "0.0.12"
+               },
+    "gemini-api":  {
+                       "id":  "antigravity-plugins-official/plugin/gemini-api",
+                       "marketplace":  "antigravity-plugins-official",
+                       "version":  "2.9.0"
+                   },
+    "genomics":  {
+                     "id":  "antigravity-plugins-official/plugin/genomics",
+                     "marketplace":  "antigravity-plugins-official",
+                     "version":  "1.0.2"
+                 },
+    "gmail":  {
+                  "id":  "antigravity-plugins-official/plugin/gmail",
+                  "marketplace":  "antigravity-plugins-official",
+                  "version":  "0.0.8"
+              },
+    "google-antigravity-sdk":  {
+                                   "id":  "antigravity-plugins-official/plugin/google-antigravity-sdk",
+                                   "marketplace":  "antigravity-plugins-official",
+                                   "version":  "0.0.9"
+                               },
+    "gsheets":  {
+                    "id":  "antigravity-plugins-official/plugin/gsheets",
+                    "marketplace":  "antigravity-plugins-official",
+                    "version":  "0.0.8"
+                },
+    "gslides":  {
+                    "id":  "antigravity-plugins-official/plugin/gslides",
+                    "marketplace":  "antigravity-plugins-official",
+                    "version":  "0.0.9"
+                },
+    "science-overview":  {
+                             "id":  "antigravity-plugins-official/plugin/science-overview",
+                             "marketplace":  "antigravity-plugins-official",
+                             "version":  "1.0.0"
+                         },
+    "scientific-literature":  {
+                                  "id":  "antigravity-plugins-official/plugin/scientific-literature",
+                                  "marketplace":  "antigravity-plugins-official",
+                                  "version":  "1.0.2"
+                              },
+    "structural-biology":  {
+                               "id":  "antigravity-plugins-official/plugin/structural-biology",
+                               "marketplace":  "antigravity-plugins-official",
+                               "version":  "1.0.2"
+                           },
+    "swarm":  {
+                  "enabled":  true
+              }
+}

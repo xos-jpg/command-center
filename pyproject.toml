@@ -1,0 +1,17 @@
+[project]
+name = "command-center"
+version = "0.1.0"
+description = "Personal Command Center (Obsidian Mission Control) for LCUP YL3 & Personal Workspace"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "tzdata>=2024.2",
+    "pywebview>=6.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.28.0",
+]

@@ -1,0 +1,9 @@
+.venv/
+data/
+exports/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+*.bak

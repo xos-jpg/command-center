@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Command Center</title>
+  <meta name="theme-color" id="meta-theme-color" content="#090b10" />
+  <link rel="icon" id="app-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' transform='translate(4 4)'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/g%3E%3C/svg%3E" />
+  <script>
+    (() => {
+      try {
+        const raw = localStorage.getItem("vince_cc_theme") || "obsidian";
+        const id = raw === "dark" ? "obsidian" : raw;
+        const colors = {
+          obsidian: "#090b10",
+          clinical: "#061014",
+          nord: "#191e28",
+          mocha: "#13121c",
+          paper: "#f3f0ea",
+          light: "#f4f6fa",
+        };
+        if (colors[id]) {
+          document.documentElement.setAttribute("data-theme", id);
+          const meta = document.getElementById("meta-theme-color");
+          if (meta) meta.setAttribute("content", colors[id]);
+        }
+      } catch {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Chakra+Petch:wght@500;600;700&family=Courier+Prime:wght@400;700&family=DM+Sans:wght@400;500;600;700&family=Fira+Code:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Inconsolata:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto+Slab:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="desktop-titlebar hidden" id="desktop-titlebar" role="banner">
+    <div class="desktop-titlebar-drag pywebview-drag-region" id="desktop-titlebar-drag">
+      <span class="desktop-titlebar-icon" aria-hidden="true">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+          <path d="M2 17l10 5 10-5"></path>
+          <path d="M2 12l10 5 10-5"></path>
+        </svg>
+      </span>
+      <span class="desktop-titlebar-title">Command Center</span>
+    </div>
+    <div class="desktop-win-controls">
+      <button type="button" class="win-btn" id="win-btn-min" title="Minimize" aria-label="Minimize">─</button>
+      <button type="button" class="win-btn" id="win-btn-max" title="Maximize" aria-label="Maximize">□</button>
+      <button type="button" class="win-btn win-btn-close" id="win-btn-close" title="Close" aria-label="Close">✕</button>
+    </div>
+  </div>
+
+  <div class="win-resize-handles hidden" id="win-resize-handles" aria-hidden="true">
+    <div class="win-resize-handle edge-n" data-resize="n"></div>
+    <div class="win-resize-handle edge-s" data-resize="s"></div>
+    <div class="win-resize-handle edge-w" data-resize="w"></div>
+    <div class="win-resize-handle edge-e" data-resize="e"></div>
+    <div class="win-resize-handle corner-nw" data-resize="nw"></div>
+    <div class="win-resize-handle corner-ne" data-resize="ne"></div>
+    <div class="win-resize-handle corner-sw" data-resize="sw"></div>
+    <div class="win-resize-handle corner-se" data-resize="se"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Mission Control</span>
+          <span class="brand-sub">LCUP YL3 · Personal</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Primary Navigation">
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-icon">◈</span>
+          <span>Morning Brief</span>
+        </button>
+        <button class="nav-item" data-view="inbox">
+          <span class="nav-icon">✉</span>
+          <span>Inbox &amp; Classroom</span>
+          <span class="nav-badge" id="badge-urgent">0</span>
+        </button>
+        <button class="nav-item" data-view="schedule">
+          <span class="nav-icon">◷</span>
+          <span>Schedule &amp; Exams</span>
+          <span class="nav-badge subtle" id="badge-today">0</span>
+        </button>
+        <button class="nav-item" data-view="library">
+          <span class="nav-icon">▤</span>
+          <span>Study Library</span>
+          <span class="nav-badge accent" id="badge-drive-new">0</span>
+        </button>
+        <button class="nav-item" data-view="focus">
+          <span class="nav-icon">◎</span>
+          <span>Focus &amp; Goals</span>
+          <span class="nav-badge subtle" id="badge-goals">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">YL3 Quick Jump</div>
+        <div class="subject-quick-list" id="sidebar-subjects"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sync-card" id="sync-status-card">
+          <div class="sync-row">
+            <span class="status-dot" id="sync-dot"></span>
+            <span id="sync-status-text">Checking sync…</span>
+          </div>
+          <div class="sync-meta" id="sync-meta-text">—</div>
+          <a class="snapshot-link hidden" id="snapshot-drive-link" href="#" target="_blank" rel="noopener">Open Mobile Snapshot ↗</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Toggle Menu" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h1 class="greeting" id="greeting-text">Good evening, Vince</h1>
+            <div class="clock-line">
+              <span class="mono" id="manila-clock">--:--:--</span>
+              <span class="dot-sep">•</span>
+              <span id="manila-date">--</span>
+              <span class="tz-tag">· Asia/Manila</span>
+              <span class="snapshot-pill hidden" id="snapshot-mode-pill">Snapshot Mode (Offline)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <button class="pomo-topbar-pill hidden" id="topbar-pomo-pill" title="Active Focus Timer — click to jump to Focus &amp; Goals">
+            <span class="pomo-pill-dot" id="topbar-pomo-dot"></span>
+            <span class="mono" id="topbar-pomo-time">25:00</span>
+            <span class="pomo-pill-tag" id="topbar-pomo-tag">Focus</span>
+          </button>
+
+          <div class="segmented" role="group" aria-label="Account Filter">
+            <button class="seg-btn active" data-account="all">All</button>
+            <button class="seg-btn" data-account="lcup">LCUP</button>
+            <button class="seg-btn" data-account="personal">Personal</button>
+          </div>
+
+          <div class="topbar-actions">
+            <button class="cmd-trigger" id="open-palette-btn" title="Universal Search (Ctrl+K)" aria-label="Universal Search (Ctrl+K)">
+              <svg class="cmd-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <span>Search…</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+
+            <div class="quick-add-wrap" id="quick-add-wrap">
+              <button type="button" class="btn secondary sm quick-add-btn" id="quick-add-btn" aria-haspopup="true" aria-expanded="false" title="Quick Actions">
+                <span class="quick-add-plus">+</span>
+                <span>New</span>
+                <span class="caret">▾</span>
+              </button>
+              <div class="quick-add-menu hidden" id="quick-add-menu" role="menu">
+                <button type="button" class="quick-add-item" id="btn-new-task" role="menuitem">
+                  <span class="qa-icon">＋</span>
+                  <span><strong>New Task</strong><small>Add to Today list</small></span>
+                </button>
+                <button type="button" class="quick-add-item" id="btn-new-deadline" role="menuitem">
+                  <span class="qa-icon">◷</span>
+                  <span><strong>New Deadline</strong><small>Add exam or milestone countdown</small></span>
+                </button>
+                <div class="quick-add-sep" role="separator"></div>
+                <button type="button" class="quick-add-item" id="btn-scan-studio" role="menuitem">
+                  <span class="qa-icon">↻</span>
+                  <span><strong>Rescan Studio</strong><small>Refresh local lcup-med-studio PDFs</small></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="appearance-picker-wrap" id="appearance-picker-wrap">
+              <button type="button" class="btn secondary sm theme-btn appearance-btn" id="appearance-picker-btn" aria-haspopup="true" aria-expanded="false" title="Appearance &amp; Sound">
+                <span class="theme-dot" id="theme-active-dot"></span>
+                <span id="theme-active-label">Obsidian</span>
+                <svg class="appearance-muted-icon hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <line x1="23" y1="9" x2="17" y2="15"></line>
+                  <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+                <span class="caret">▾</span>
+              </button>
+              <div class="appearance-menu hidden" id="appearance-menu" role="menu">
+                <div class="appearance-section-head"><span>Theme</span></div>
+                <div class="theme-menu-list" id="theme-menu"></div>
+                <div class="appearance-sep" role="separator"></div>
+                <div class="sound-section" id="sound-menu">
+                  <div class="sound-menu-head">
+                    <span>Sound Effects</span>
+                    <span class="sound-material-tag" id="sound-material-tag">Matte Glass</span>
+                  </div>
+                  <div class="sound-level-grid" role="group" aria-label="Sound Level">
+                    <button type="button" class="sound-level-btn" data-set-sound="off">Off</button>
+                    <button type="button" class="sound-level-btn" data-set-sound="quiet">Quiet</button>
+                    <button type="button" class="sound-level-btn active" data-set-sound="normal">Normal</button>
+                    <button type="button" class="sound-level-btn" data-set-sound="crisp">Crisp</button>
+                  </div>
+                  <button type="button" class="btn secondary sm sound-test-btn" id="sound-test-btn">▶ Preview Theme Sound</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" id="main-content">
+        <!-- View 1: Overview (Morning Brief) -->
+        <section class="view active" id="view-overview">
+          <div class="kpi-grid" id="kpi-grid"></div>
+
+          <div class="bento-grid">
+            <div class="bento-col-main">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Priority Action Queue</h2>
+                    <p class="panel-sub">Pinned items, professor emails, exam notices &amp; Classroom deadlines</p>
+                  </div>
+                  <button class="link-btn" data-jump="inbox">View all →</button>
+                </div>
+                <div class="stack-list" id="overview-action-queue"></div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Recent Drive Drops</h2>
+                    <p class="panel-sub">Watched LCUP transes, PPTs, schedules &amp; TOS folders</p>
+                  </div>
+                  <button class="link-btn" data-jump="drive">Open Radar →</button>
+                </div>
+                <div class="stack-list" id="overview-drive-drops"></div>
+              </section>
+            </div>
+
+            <div class="bento-col-side">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Exam &amp; Deadline Countdowns</h2>
+                    <p class="panel-sub">Next academic exams &amp; custom milestones</p>
+                  </div>
+                  <button class="link-btn" data-jump="schedule">Full schedule →</button>
+                </div>
+                <div class="countdown-list" id="overview-countdowns"></div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Today &amp; Next 7 Days</h2>
+                    <p class="panel-sub">Classes, SGDs, exams &amp; family events</p>
+                  </div>
+                </div>
+                <div class="timeline-list" id="overview-timeline"></div>
+              </section>
+
+              <section class="panel focus-task-dock" id="focus-task-dock">
+                <div class="panel-header">
+                  <div>
+                    <h2>Focus Timer &amp; Today</h2>
+                    <p class="panel-sub" id="dock-focus-sub">0m focused today</p>
+                  </div>
+                  <div class="pomo-header-tools">
+                    <div class="pomo-mode-toggle" role="group" aria-label="Timer Mode">
+                      <button type="button" class="pomo-mode-btn active" data-pomo-mode="focus">Focus</button>
+                      <button type="button" class="pomo-mode-btn" data-pomo-mode="break">Break</button>
+                    </div>
+                    <button type="button" class="icon-btn pomo-pip-btn" id="pomo-pip-btn" title="Pop out floating timer (PiP)" aria-label="Pop out floating timer">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+                        <rect x="11" y="10" width="8" height="6" rx="1" fill="currentColor" fill-opacity="0.25"></rect>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="pomo-mini" id="pomo-mini">
+                  <div class="pomo-wheel-stage" id="pomo-wheel-stage">
+                    <div class="pomo-wheel-frame">
+                      <div class="pomo-wheel-highlight" aria-hidden="true"></div>
+                      <div class="pomo-wheels">
+                        <div class="pomo-wheel-col mono" id="pomo-wheel-hours" role="spinbutton" tabindex="0" aria-label="Hours"></div>
+                        <span class="pomo-wheel-sep mono" aria-hidden="true">:</span>
+                        <div class="pomo-wheel-col mono" id="pomo-wheel-mins" role="spinbutton" tabindex="0" aria-label="Minutes"></div>
+                      </div>
+                    </div>
+                    <div class="pomo-wheel-meta" id="pomo-wheel-meta">25 min · Pomodoro</div>
+                  </div>
+                  <div class="pomo-active-stage hidden" id="pomo-active-stage">
+                    <div class="pomo-active-badge" id="pomo-active-badge">Focus · General</div>
+                    <div class="pomo-display mono" id="pomo-display">25:00</div>
+                    <div class="pomo-progress-track">
+                      <div class="pomo-progress-fill" id="pomo-progress-fill"></div>
+                    </div>
+                  </div>
+                  <div class="pomo-task-row">
+                    <select id="pomo-task-select" class="select-sm pomo-task-select" aria-label="Focus Goal or Task"></select>
+                    <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="pomo-task-done-btn" title="Mark selected task done">✓ Done</button>
+                  </div>
+                  <div class="pomo-controls">
+                    <select id="pomo-subject-select" class="select-sm" aria-label="Focus Subject"></select>
+                    <button type="button" class="btn primary sm" id="pomo-start-btn">Start</button>
+                    <button type="button" class="btn ghost sm" id="pomo-reset-btn">Reset</button>
+                    <button type="button" class="btn secondary sm" id="pomo-log-btn" title="Log focus session">Log</button>
+                  </div>
+                </div>
+                <div class="divider"></div>
+                <form class="quick-task-form" id="quick-task-form">
+                  <input type="text" id="quick-task-input" placeholder="Add a Today task…" autocomplete="off" />
+                  <button type="submit" class="btn primary sm">Add</button>
+                </form>
+                <div class="task-list" id="overview-tasks"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: Inbox & Classroom -->
+        <section class="view" id="view-inbox">
+          <div class="view-toolbar">
+            <div class="filter-pills" id="inbox-filter-pills">
+              <button class="pill active" data-filter="active">Active</button>
+              <button class="pill" data-filter="Urgent">Urgent</button>
+              <button class="pill" data-filter="Classroom">Classroom</button>
+              <button class="pill" data-filter="Med School">Med School</button>
+              <button class="pill" data-filter="Personal">Personal</button>
+              <button class="pill" data-filter="unread">Unread</button>
+              <button class="pill" data-filter="pinned">Pinned</button>
+              <button class="pill" data-filter="snoozed">Snoozed</button>
+              <button class="pill" data-filter="done">Done</button>
+              <button class="pill" data-filter="irrelevant">Irrelevant</button>
+            </div>
+            <div class="toolbar-inline">
+              <button class="btn secondary sm" id="btn-inbox-select-all">Select Visible</button>
+              <input type="search" class="search-input" id="inbox-search" placeholder="Filter emails by sender, subject, keyword…" />
+            </div>
+          </div>
+          <div class="stack-list" id="inbox-list"></div>
+        </section>
+
+        <!-- View 3: Schedule & Exams -->
+        <section class="view" id="view-schedule">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Countdowns &amp; Milestones</h2>
+                <p class="panel-sub">Calendar exams + custom deadlines</p>
+              </div>
+              <button class="btn primary sm" id="btn-schedule-add-deadline">+ Add Deadline</button>
+            </div>
+            <div class="countdown-cards-grid" id="schedule-countdown-cards"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Upcoming Agenda (45 Days)</h2>
+                <p class="panel-sub">Color-coded by YL3 subject and event type</p>
+              </div>
+              <div class="filter-pills" id="schedule-filter-pills">
+                <button class="pill active" data-evfilter="all">All</button>
+                <button class="pill" data-evfilter="exam">Exams</button>
+                <button class="pill" data-evfilter="class">Classes</button>
+                <button class="pill" data-evfilter="personal">Personal</button>
+                <button class="pill" data-evfilter="holiday">Holidays</button>
+              </div>
+            </div>
+            <div class="agenda-groups" id="schedule-agenda"></div>
+          </div>
+        </section>
+
+        <!-- View 4: Study Library (Drive Radar + Med Studio) -->
+        <section class="view" id="view-library">
+          <div class="library-tabs" role="tablist" aria-label="Study Library Sections">
+            <button type="button" class="library-tab active" data-lib-tab="drive" role="tab" aria-selected="true">
+              <span>Drive Radar</span>
+              <span class="lib-tab-count mono" id="lib-count-drive">0</span>
+            </button>
+            <button type="button" class="library-tab" data-lib-tab="studio" role="tab" aria-selected="false">
+              <span>Med Studio</span>
+              <span class="lib-tab-count mono" id="lib-count-studio">0</span>
+            </button>
+          </div>
+
+          <div class="library-pane active" id="lib-pane-drive" role="tabpanel">
+            <div class="view-toolbar">
+              <div class="filter-pills" id="drive-filter-pills">
+                <button class="pill active" data-dfilter="all">All Files</button>
+                <button class="pill" data-dfilter="new">New Only</button>
+                <button class="pill" data-dfilter="Trans">Transes</button>
+                <button class="pill" data-dfilter="PPT / Slides">PPTs</button>
+                <button class="pill" data-dfilter="TOS / Exam">TOS / Exams</button>
+                <button class="pill" data-dfilter="Schedule">Schedules</button>
+                <button class="pill" data-dfilter="irrelevant">Irrelevant</button>
+              </div>
+              <div class="toolbar-inline">
+                <button class="btn secondary sm" id="btn-drive-select-all">Select Visible</button>
+                <input type="search" class="search-input" id="drive-search" placeholder="Filter Drive files or folders…" />
+              </div>
+            </div>
+            <div class="drive-grid" id="drive-list"></div>
+          </div>
+
+          <div class="library-pane" id="lib-pane-studio" role="tabpanel">
+            <div class="view-toolbar">
+              <div class="filter-pills" id="studio-filter-pills">
+                <button class="pill active" data-stfilter="all">All</button>
+                <button class="pill" data-stfilter="Study Trans PDF">Transes</button>
+                <button class="pill" data-stfilter="SGD Simulator">SGD</button>
+                <button class="pill" data-stfilter="Exam Prep PDF">Exam Prep</button>
+                <button class="pill" data-stfilter="Daily Digest">Digests</button>
+              </div>
+              <div class="toolbar-inline">
+                <button class="btn secondary sm" id="btn-studio-select-all">Select Visible</button>
+                <input type="search" class="search-input sm" id="studio-search" placeholder="Filter local PDFs…" />
+                <button class="btn secondary sm" id="btn-studio-rescan">Rescan</button>
+              </div>
+            </div>
+            <div class="stack-list" id="studio-list"></div>
+          </div>
+        </section>
+
+        <!-- View 5: YL3 Subject Hub -->
+        <section class="view" id="view-subjects">
+          <div class="subject-selector-grid" id="subject-hub-cards"></div>
+          <div class="subject-dossier" id="subject-dossier"></div>
+        </section>
+
+        <!-- View 6: Focus & Goals -->
+        <section class="view" id="view-focus">
+          <div class="bento-grid focus-bento-grid">
+            <div class="bento-col-main">
+              <section class="panel goals-pomo-panel" id="goals-pomo-panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Pomodoro Focus</h2>
+                    <p class="panel-sub" id="goals-pomo-sub">0m focused today · Pick a goal or task below to focus</p>
+                  </div>
+                  <div class="pomo-header-tools">
+                    <div class="pomo-mode-toggle" role="group" aria-label="Goals Timer Mode">
+                      <button type="button" class="pomo-mode-btn active" data-pomo-mode="focus">Focus</button>
+                      <button type="button" class="pomo-mode-btn" data-pomo-mode="break">Break</button>
+                    </div>
+                    <button type="button" class="icon-btn pomo-pip-btn" id="goals-pomo-pip-btn" title="Pop out floating timer (PiP)" aria-label="Pop out floating timer">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+                        <rect x="11" y="10" width="8" height="6" rx="1" fill="currentColor" fill-opacity="0.25"></rect>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="goals-pomo-bar" id="goals-pomo-bar">
+                  <div class="goals-pomo-clock">
+                    <div class="goals-pomo-badge" id="goals-pomo-badge">Focus · General</div>
+                    <div class="goals-pomo-display mono" id="goals-pomo-display">25:00</div>
+                    <div class="pomo-progress-track">
+                      <div class="pomo-progress-fill" id="goals-pomo-progress-fill"></div>
+                    </div>
+                  </div>
+                  <div class="goals-pomo-controls-col">
+                    <div class="goals-pomo-presets" id="goals-pomo-presets" role="group" aria-label="Quick Duration Presets">
+                      <button type="button" class="pill goals-pomo-preset" data-pomo-min="15">15m</button>
+                      <button type="button" class="pill goals-pomo-preset active" data-pomo-min="25">25m</button>
+                      <button type="button" class="pill goals-pomo-preset" data-pomo-min="50">50m</button>
+                      <button type="button" class="pill goals-pomo-preset" data-pomo-min="90">90m</button>
+                    </div>
+                    <div class="pomo-task-row">
+                      <select id="goals-pomo-task-select" class="select-sm pomo-task-select" aria-label="Focus Goal or Task"></select>
+                      <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="goals-pomo-task-done-btn" title="Mark selected task done">✓ Done</button>
+                    </div>
+                    <div class="pomo-controls">
+                      <select id="goals-pomo-subject-select" class="select-sm" aria-label="Focus Subject"></select>
+                      <button type="button" class="btn primary sm" id="goals-pomo-start-btn">Start</button>
+                      <button type="button" class="btn ghost sm" id="goals-pomo-reset-btn">Reset</button>
+                      <button type="button" class="btn secondary sm" id="goals-pomo-log-btn" title="Log focus session">Log</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Goals &amp; Itemized Tasks</h2>
+                    <p class="panel-sub">Auto-derived from deadlines, exams, and urgent emails, plus your manual goals</p>
+                  </div>
+                  <div class="toolbar-inline">
+                    <button type="button" class="btn secondary sm" id="btn-derive-goals">Sync from Deadlines &amp; Emails</button>
+                  </div>
+                </div>
+                <form id="goal-create-form" class="goal-create-form">
+                  <input type="text" id="goal-title-input" placeholder="New goal title (e.g., Master Cardiology LE2)" required />
+                  <input type="text" id="goal-subject-input" list="goal-subject-datalist" placeholder="Subject (e.g., IM, Surgery)" value="General" />
+                  <datalist id="goal-subject-datalist"></datalist>
+                  <input type="date" id="goal-target-input" />
+                  <button type="submit" class="btn primary sm">+ Add Goal</button>
+                </form>
+                <div id="goals-list" class="goals-grid"></div>
+              </section>
+            </div>
+
+            <div class="bento-col-side">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Focus Analytics</h2>
+                    <p class="panel-sub" id="studio-focus-summary">Streak &amp; daily study minutes</p>
+                  </div>
+                </div>
+                <div class="focus-bars" id="focus-bars"></div>
+                <div class="divider"></div>
+                <div class="heatmap-section">
+                  <div class="heatmap-head">
+                    <span class="heatmap-title">Activity Heatmap (16 Weeks)</span>
+                    <span class="heatmap-readout" id="focus-heatmap-readout">—</span>
+                  </div>
+                  <div class="heatmap-wrap" id="focus-heatmap"></div>
+                  <div class="heatmap-foot">
+                    <span class="heatmap-meta" id="focus-heatmap-meta">0m · 0 active days</span>
+                    <div class="heatmap-legend" aria-label="Intensity legend">
+                      <span>Less</span>
+                      <span class="heatmap-cell lv-0"></span>
+                      <span class="heatmap-cell lv-1"></span>
+                      <span class="heatmap-cell lv-2"></span>
+                      <span class="heatmap-cell lv-3"></span>
+                      <span class="heatmap-cell lv-4"></span>
+                      <span>More</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="divider"></div>
+                <div class="stack-list" id="focus-history-list"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Ctrl+K Command Palette -->
+  <div class="modal-backdrop hidden" id="palette-modal" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="palette-box">
+      <div class="palette-input-wrap">
+        <span class="palette-icon">⌘</span>
+        <input type="text" id="palette-input" placeholder="Search emails, exams, Drive files, studio PDFs, tasks, or jump to view…" autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="palette-results" id="palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Add Task Modal -->
+  <div class="modal-backdrop hidden" id="task-modal" role="dialog" aria-modal="true" aria-label="New Task">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Add Today Task</h3>
+        <button class="icon-btn close-modal" data-close="task-modal">✕</button>
+      </div>
+      <form id="modal-task-form" class="modal-form">
+        <label>Task Title
+          <input type="text" id="m-task-title" required placeholder="e.g. Finish OB-GYN EFM SGD pre-read" />
+        </label>
+        <div class="form-row">
+          <label>Subject
+            <select id="m-task-subject"></select>
+          </label>
+          <label>Priority
+            <select id="m-task-priority">
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+        </div>
+        <label>Due Date (Optional)
+          <input type="date" id="m-task-due" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn ghost close-modal" data-close="task-modal">Cancel</button>
+          <button type="submit" class="btn primary">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Deadline Modal -->
+  <div class="modal-backdrop hidden" id="deadline-modal" role="dialog" aria-modal="true" aria-label="New Deadline">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Add Custom Exam / Deadline</h3>
+        <button class="icon-btn close-modal" data-close="deadline-modal">✕</button>
+      </div>
+      <form id="modal-deadline-form" class="modal-form">
+        <label>Title
+          <input type="text" id="m-dl-title" required placeholder="e.g. Surgery II LE3" />
+        </label>
+        <div class="form-row">
+          <label>Subject
+            <select id="m-dl-subject"></select>
+          </label>
+          <label>Type
+            <select id="m-dl-kind">
+              <option value="exam">Exam / Quiz</option>
+              <option value="submission">Submission / SGD</option>
+              <option value="personal">Personal Milestone</option>
+            </select>
+          </label>
+        </div>
+        <label>Date &amp; Time
+          <input type="datetime-local" id="m-dl-dt" required />
+        </label>
+        <label>Notes (Optional)
+          <input type="text" id="m-dl-notes" placeholder="Room, coverage, or reminder" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn ghost close-modal" data-close="deadline-modal">Cancel</button>
+          <button type="submit" class="btn primary">Add Countdown</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Note Modal -->
+  <div class="modal-backdrop hidden" id="note-modal" role="dialog" aria-modal="true" aria-label="Triage Note">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Item Note</h3>
+        <button class="icon-btn close-modal" data-close="note-modal">✕</button>
+      </div>
+      <form id="modal-note-form" class="modal-form">
+        <p class="panel-sub" id="note-item-label"></p>
+        <textarea id="m-note-text" rows="4" placeholder="Add personal context, next step, or follow-up reminder…"></textarea>
+        <div class="modal-actions">
+          <button type="button" class="btn ghost close-modal" data-close="note-modal">Cancel</button>
+          <button type="submit" class="btn primary">Save Note</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floating Multi-Select Bulk Action Bar -->
+  <div class="bulk-bar hidden" id="bulk-bar" role="region" aria-label="Bulk Actions">
+    <span class="bulk-count mono" id="bulk-count">0 selected</span>
+    <div class="bulk-actions">
+      <button class="btn secondary sm" data-bulk="promote">→ Tasks</button>
+      <button class="btn secondary sm" data-bulk="irrelevant">Mark Irrelevant</button>
+      <button class="btn secondary sm" data-bulk="restore">Restore</button>
+      <button class="btn secondary sm" data-bulk="done">Done</button>
+      <button class="btn secondary sm" data-bulk="pin">Pin</button>
+      <button class="btn danger sm" data-bulk="delete">Delete</button>
+      <button class="btn ghost sm" id="bulk-clear-btn">Clear</button>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
