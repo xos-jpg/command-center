@@ -42,7 +42,7 @@ def _test_config() -> StudioConfig:
             SubjectConfig(name="ENT", theme={}, keywords=["otorhinolaryngology", "otitis"], calendar_prefixes=["ENT"]),
             SubjectConfig(name="Forensic Medicine", theme={}, keywords=["forensic", "thanatology"], calendar_prefixes=["FORMED"]),
             SubjectConfig(name="Clinical Pathology", theme={}, keywords=["clinical pathology", "urinalysis"], calendar_prefixes=["CLINPATH"]),
-            SubjectConfig(name="ResMed", theme={}, keywords=["resmed", "biostatistics"], calendar_prefixes=["RESMED"]),
+            SubjectConfig(name="ResMed", theme={}, keywords=["resmed", "biostatistics"], calendar_prefixes=["RESMED", "COM MED"]),
         ],
         watched_drive_folders=[],
     )
