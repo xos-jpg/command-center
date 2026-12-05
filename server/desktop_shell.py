@@ -5,7 +5,10 @@ from __future__ import annotations
 import ctypes
 from ctypes import wintypes
 import json
+import os
 import pathlib
+import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -553,6 +556,33 @@ class DesktopWindowApi:
         return True
 
 
+def _trigger_background_push() -> None:
+    """Spawn a detached hidden background push when the desktop window closes."""
+    if os.environ.get("COMMAND_CENTER_DISABLE_AUTO_SYNC") == "1":
+        return
+    python_exe = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"
+    if not python_exe.exists():
+        python_exe = pathlib.Path(sys.executable)
+    sync_script = PROJECT_ROOT / "collector" / "sync.py"
+    if not sync_script.exists():
+        return
+    log_path = PROJECT_ROOT / "data" / "autosync.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    try:
+        with log_path.open("a", encoding="utf-8") as log_fh:
+            subprocess.Popen(
+                [str(python_exe), str(sync_script), "--push-state", "--only-if-changed"],
+                cwd=str(PROJECT_ROOT),
+                stdout=log_fh,
+                stderr=log_fh,
+                creationflags=flags,
+                close_fds=True,
+            )
+    except Exception:
+        pass
+
+
 def main() -> None:
     _ensure_server()
     PROFILE_DIR.mkdir(parents=True, exist_ok=True)
@@ -576,6 +606,7 @@ def main() -> None:
         private_mode=False,
         storage_path=str(PROFILE_DIR),
     )
+    _trigger_background_push()
 
 
 if __name__ == "__main__":

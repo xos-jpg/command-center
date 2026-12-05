@@ -194,7 +194,7 @@ if ($Mode -eq "Pull") {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     if ($Launch) {
-        & (Join-Path $PSScriptRoot "start_command_center.ps1")
+        & (Join-Path $PSScriptRoot "start_command_center.ps1") -SkipAutoSync
     }
 } else {
     if (-not $SkipProfile) { Export-AntigravityProfile }

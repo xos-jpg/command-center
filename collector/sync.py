@@ -268,6 +268,7 @@ def main() -> None:
     parser.add_argument("--upload-drive", action="store_true", help="Upload static HTML snapshot to Google Drive")
     parser.add_argument("--push-state", action="store_true", help="Push consistent SQLite state snapshot to Drive")
     parser.add_argument("--pull-state", action="store_true", help="Pull SQLite state snapshot from Drive")
+    parser.add_argument("--only-if-changed", action="store_true", help="With --push-state, skip upload if local DB has not changed")
     parser.add_argument("--force", action="store_true", help="Force push/pull even if conflict guard triggers")
     args = parser.parse_args()
 
@@ -299,7 +300,7 @@ def main() -> None:
         output["sync"] = sync_res
 
     if args.push_state:
-        output["push_state"] = push_state(force=args.force)
+        output["push_state"] = push_state(force=args.force, only_if_changed=args.only_if_changed)
 
     print(json.dumps(output, indent=2))
 

@@ -1,5 +1,6 @@
 param(
-    [switch]$Browser
+    [switch]$Browser,
+    [switch]$SkipAutoSync
 )
 
 $ErrorActionPreference = "Stop"
@@ -22,8 +23,19 @@ function Test-ServerReady {
 $Exe = if (Test-Path $Pythonw) { $Pythonw } else { $Python }
 $OutLog = Join-Path $ProjectRoot "data\server.out.log"
 $ErrLog = Join-Path $ProjectRoot "data\server.err.log"
+$AutoSyncLog = Join-Path $ProjectRoot "data\autosync.log"
 
 if (-not (Test-ServerReady)) {
+    if (-not $SkipAutoSync) {
+        $SyncScript = Join-Path $PSScriptRoot "sync_pc.ps1"
+        if (Test-Path $SyncScript) {
+            try {
+                & $SyncScript -Mode Pull -NoStopServer *>> $AutoSyncLog
+            } catch {
+                "[$(Get-Date -Format o)] Auto-pull skipped/failed: $_" | Add-Content -Encoding UTF8 $AutoSyncLog
+            }
+        }
+    }
     Start-Process -FilePath $Python `
         -ArgumentList "-m uvicorn server.app:app --host 127.0.0.1 --port 8787 --no-use-colors" `
         -WorkingDirectory $ProjectRoot `

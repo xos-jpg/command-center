@@ -74,9 +74,13 @@ def test_push_state_conflict_and_force(tmp_path: pathlib.Path, monkeypatch: pyte
     assert state_sync.STATE_DB_REMOTE_NAME in remote_store
     assert state_sync.STATE_META_REMOTE_NAME in remote_store
 
+    # only_if_changed skips upload when DB has not changed
+    res_unchanged = state_sync.push_state(db_path=db_path, config=cfg, only_if_changed=True)
+    assert res_unchanged["status"] == "unchanged"
+
     # Repeat push from same PC succeeds
     db.create_task("Second task")
-    res2 = state_sync.push_state(db_path=db_path, config=cfg)
+    res2 = state_sync.push_state(db_path=db_path, config=cfg, only_if_changed=True)
     assert res2["counts"]["tasks"] == 2
 
     # Simulate another PC pushing a newer remote meta

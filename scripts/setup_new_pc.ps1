@@ -11,7 +11,8 @@ param(
     [switch]$SkipVenv,
     [switch]$SkipProfile,
     [switch]$PullState,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$SkipShortcut
 )
 
 $ErrorActionPreference = "Stop"
@@ -68,6 +69,23 @@ if ($PullState) {
     Write-Host "`nPulling latest Command Center DB state from Google Drive..." -ForegroundColor Cyan
     & $VenvPython (Join-Path $ProjectRoot "collector\sync.py") --pull-state
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+if (-not $SkipShortcut) {
+    try {
+        $DesktopDir = [Environment]::GetFolderPath("Desktop")
+        $ShortcutPath = Join-Path $DesktopDir "Command Center.lnk"
+        $WshShell = New-Object -ComObject WScript.Shell
+        $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
+        $Shortcut.TargetPath = "powershell.exe"
+        $Shortcut.Arguments = "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ProjectRoot\scripts\start_command_center.ps1`""
+        $Shortcut.WorkingDirectory = $ProjectRoot
+        $Shortcut.Description = "Personal Command Center (auto-syncs on open & close)"
+        $Shortcut.Save()
+        Write-Host "[OK] Created Desktop shortcut: $ShortcutPath" -ForegroundColor Green
+    } catch {
+        Write-Host "[!] Could not create Desktop shortcut: $_" -ForegroundColor Yellow
+    }
 }
 
 if (-not $SkipTests) {

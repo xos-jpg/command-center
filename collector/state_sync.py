@@ -181,11 +181,23 @@ def push_state(
     db_path: pathlib.Path | None = None,
     config: StudioConfig | None = None,
     force: bool = False,
+    only_if_changed: bool = False,
 ) -> dict[str, Any]:
     """Create a consistent SQLite snapshot and upload it to Personal Google Drive."""
     resolved_db = pathlib.Path(db_path) if db_path else DEFAULT_DB_PATH
     cfg = config or load_studio_config()
     Database(resolved_db)
+
+    local_meta = _read_local_meta(resolved_db)
+    if only_if_changed and not force and local_meta.get("local_post_sync_sha256"):
+        with tempfile.TemporaryDirectory(prefix="cc_chk_") as chk_str:
+            cur_sha = create_consistent_backup(resolved_db, pathlib.Path(chk_str) / "chk.db")
+        if cur_sha == local_meta.get("local_post_sync_sha256"):
+            return {
+                "status": "unchanged",
+                "sha256": cur_sha,
+                "hostname": socket.gethostname(),
+            }
 
     folder_id = resolve_drive_subfolder(
         personal_account=cfg.personal_account,
@@ -194,7 +206,6 @@ def push_state(
         create_if_missing=True,
     )
 
-    local_meta = _read_local_meta(resolved_db)
     with tempfile.TemporaryDirectory(prefix="cc_push_") as tmp_str:
         tmp_dir = pathlib.Path(tmp_str)
         remote_meta_tmp = tmp_dir / "remote_meta.json"
