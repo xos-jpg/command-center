@@ -30,7 +30,7 @@ if (-not $SkipVenv) {
         Write-Host "Creating Python .venv with uv..." -ForegroundColor Cyan
         & uv venv $VenvDir
         if ($LASTEXITCODE -ne 0) { throw "uv venv failed." }
-        & uv pip install --python $VenvPython -e "$ProjectRoot[dev]"
+        & uv pip install --python $VenvPython -r (Join-Path $ProjectRoot "pyproject.toml") --extra dev
         if ($LASTEXITCODE -ne 0) { throw "uv pip install failed." }
     } else {
         Write-Host "uv not found; falling back to python -m venv..." -ForegroundColor Yellow
