@@ -45,7 +45,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $ProjectRoot "data") | Out-
 New-Item -ItemType Directory -Force -Path (Join-Path $ProjectRoot "exports") | Out-Null
 
 if (-not $SkipProfile) {
-    & (Join-Path $PSScriptRoot "sync_pc.ps1") -Mode Pull -SkipGit -NoStopServer -ErrorAction Stop | Out-Null
+    & (Join-Path $PSScriptRoot "sync_pc.ps1") -Mode Pull -SkipGit -SkipDb -NoStopServer -ErrorAction Stop | Out-Null
 }
 
 $ManifestPath = Join-Path $ProfileDir "plugins_manifest.json"

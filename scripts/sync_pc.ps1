@@ -18,7 +18,8 @@ param(
     [switch]$SkipProfile,
     [switch]$GitPush,
     [switch]$Launch,
-    [switch]$NoStopServer
+    [switch]$NoStopServer,
+    [switch]$SkipDb
 )
 
 $ErrorActionPreference = "Stop"
@@ -186,19 +187,23 @@ if ($Mode -eq "Pull") {
         Sync-GitRepo -RepoPath $StudioRoot -Label "lcup-med-studio" -Action "Pull"
     }
     if (-not $SkipProfile) { Import-AntigravityProfile }
-    $syncArgs += "--pull-state"
-    if ($Force) { $syncArgs += "--force" }
-    & $VenvPython @syncArgs
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (-not $SkipDb) {
+        $syncArgs += "--pull-state"
+        if ($Force) { $syncArgs += "--force" }
+        & $VenvPython @syncArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
     if ($Launch) {
         & (Join-Path $PSScriptRoot "start_command_center.ps1")
     }
 } else {
     if (-not $SkipProfile) { Export-AntigravityProfile }
-    $syncArgs += "--push-state"
-    if ($Force) { $syncArgs += "--force" }
-    & $VenvPython @syncArgs
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (-not $SkipDb) {
+        $syncArgs += "--push-state"
+        if ($Force) { $syncArgs += "--force" }
+        & $VenvPython @syncArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
     if (-not $SkipGit) {
         Sync-GitRepo -RepoPath $ProjectRoot -Label "command-center" -Action "Push"
         Sync-GitRepo -RepoPath $StudioRoot -Label "lcup-med-studio" -Action "Push"
