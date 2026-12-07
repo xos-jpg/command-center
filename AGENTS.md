@@ -30,9 +30,9 @@ Always use the project virtual environment interpreter:
   ```powershell
   & "C:\Users\vince\.gemini\antigravity\scratch\command-center\.venv\Scripts\python.exe" "C:\Users\vince\.gemini\antigravity\scratch\command-center\collector\sync.py" --local-only --export-html
   ```
-- **Two-PC SQLite state sync** (push/pull consistent DB snapshot via Personal Google Drive):
+- **Two-PC sync** (code + Antigravity profile + SQLite DB snapshot):
   ```powershell
-  powershell -ExecutionPolicy Bypass -File "C:\Users\vince\.gemini\antigravity\scratch\command-center\scripts\sync_pc.ps1" -Mode Push
+  powershell -ExecutionPolicy Bypass -File "C:\Users\vince\.gemini\antigravity\scratch\command-center\scripts\sync_pc.ps1" -Mode Push -GitPush
   powershell -ExecutionPolicy Bypass -File "C:\Users\vince\.gemini\antigravity\scratch\command-center\scripts\sync_pc.ps1" -Mode Pull -Launch
   ```
 - **Launch / health check**: `scripts\start_command_center.ps1` → `http://127.0.0.1:8787/api/health`.
@@ -42,3 +42,8 @@ Always use the project virtual environment interpreter:
 - Compute and store timestamps in `Asia/Manila` (`zoneinfo.ZoneInfo("Asia/Manila")`).
 - Preserve user triage state (`pinned`, `done`, `irrelevant`, `hidden`, `snoozed_until`, `note`) across sync runs — never overwrite triage flags on re-sync.
 - Keep `VALID_TRIAGE_TYPES`, `VALID_BULK_TYPES`, and `VALID_BULK_ACTIONS` synchronized across `server/app.py`, `server/db.py`, and `web/app.js`.
+
+## 5. Auto-Push Verified App & UI Changes (Two-PC Sync)
+- After completing and verifying app code, UI, script, or rule edits in `command-center` (with `pytest` passing), **automatically** commit with a concise descriptive message and push to `origin/main` so Vince's other PC picks up the update on next cold launch via `start_command_center.ps1`.
+- Stage only intentional tracked/project changes (never commit secrets, `.venv/`, `data/`, `exports/`, or `*.egg-info/`).
+- Skip auto-push only if Vince explicitly asks to hold off, tests fail, or `git push` is rejected (e.g., remote ahead — report the error instead of force-pushing).
