@@ -1,0 +1,19 @@
+# Antigravity context ignore — keep agent indexing lean
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+*.egg-info/
+antigravity_profile/
+data/
+exports/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.pdf
+*.png
+*.jpg
+*.webp
+*.log
