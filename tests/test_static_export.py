@@ -74,6 +74,10 @@ def test_export_snapshot_is_self_contained_and_escaped(tmp_path: pathlib.Path) -
     assert "view-library" in html
     assert "view-focus" in html
     assert "studio-filter-pills" in html
+    assert "sound-timer-test-btn" in html
+    assert "btn-sync-refresh" in html
+    assert "palette-footer" in html
+    assert "createDynamicsCompressor" in html
     assert "kpi-next-milestone-value" in html
     assert "data-countdown-target" in html
     assert "updateCountdowns" in html

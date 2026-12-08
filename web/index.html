@@ -85,25 +85,30 @@
         <button class="nav-item active" data-view="overview">
           <span class="nav-icon">◈</span>
           <span>Morning Brief</span>
+          <kbd class="nav-kbd">1</kbd>
         </button>
         <button class="nav-item" data-view="inbox">
           <span class="nav-icon">✉</span>
           <span>Inbox &amp; Classroom</span>
+          <kbd class="nav-kbd">2</kbd>
           <span class="nav-badge" id="badge-urgent">0</span>
         </button>
         <button class="nav-item" data-view="schedule">
           <span class="nav-icon">◷</span>
           <span>Schedule &amp; Exams</span>
+          <kbd class="nav-kbd">3</kbd>
           <span class="nav-badge subtle" id="badge-today">0</span>
         </button>
         <button class="nav-item" data-view="library">
           <span class="nav-icon">▤</span>
           <span>Study Library</span>
+          <kbd class="nav-kbd">4</kbd>
           <span class="nav-badge accent" id="badge-drive-new">0</span>
         </button>
         <button class="nav-item" data-view="focus">
           <span class="nav-icon">◎</span>
           <span>Focus &amp; Goals</span>
+          <kbd class="nav-kbd">5</kbd>
           <span class="nav-badge subtle" id="badge-goals">0</span>
         </button>
       </nav>
@@ -118,6 +123,7 @@
           <div class="sync-row">
             <span class="status-dot" id="sync-dot"></span>
             <span id="sync-status-text">Checking sync…</span>
+            <button type="button" class="sync-refresh-btn" id="btn-sync-refresh" title="Refresh dashboard data (R)" aria-label="Refresh dashboard data">↻</button>
           </div>
           <div class="sync-meta" id="sync-meta-text">—</div>
           <a class="snapshot-link hidden" id="snapshot-drive-link" href="#" target="_blank" rel="noopener">Open Mobile Snapshot ↗</a>
@@ -214,7 +220,10 @@
                     <button type="button" class="sound-level-btn active" data-set-sound="normal">Normal</button>
                     <button type="button" class="sound-level-btn" data-set-sound="crisp">Crisp</button>
                   </div>
-                  <button type="button" class="btn secondary sm sound-test-btn" id="sound-test-btn">▶ Preview Theme Sound</button>
+                  <div class="sound-test-row">
+                    <button type="button" class="btn secondary sm sound-test-btn" id="sound-test-btn">▶ UI Sound</button>
+                    <button type="button" class="btn secondary sm sound-test-btn" id="sound-timer-test-btn" title="Test Pomodoro completion chime">🔔 Timer Chime</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -566,6 +575,14 @@
         <kbd>Esc</kbd>
       </div>
       <div class="palette-results" id="palette-results"></div>
+      <div class="palette-footer">
+        <span><kbd>1</kbd>–<kbd>5</kbd> Tabs</span>
+        <span><kbd>/</kbd> Search</span>
+        <span><kbd>N</kbd> Task</span>
+        <span><kbd>[</kbd><kbd>]</kbd> Library</span>
+        <span><kbd>R</kbd> Refresh</span>
+        <span><kbd>Esc</kbd> Close</span>
+      </div>
     </div>
   </div>
 

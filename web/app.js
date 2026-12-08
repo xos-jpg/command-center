@@ -4,6 +4,7 @@
   const LOCAL_STORAGE_KEY = "vince_cc_snapshot_overrides_v1";
   const FOCUS_PREFS_KEY = "vince_cc_focus_prefs_v1";
   const SOUND_PREFS_KEY = "vince_cc_sound_prefs_v1";
+  const VIEW_STORAGE_KEY = "vince_cc_last_view_v1";
   const DEFAULT_DOC_TITLE = document.title;
   const WHEEL_HOURS = [0, 1, 2, 3, 4];
   const WHEEL_MINS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
@@ -143,13 +144,83 @@
     return "#";
   }
 
-  function toast(msg) {
+  function toast(msg, opts = {}) {
     const stack = document.getElementById("toast-stack");
+    if (!stack) return;
     const el = document.createElement("div");
     el.className = "toast";
-    el.textContent = msg;
+
+    const span = document.createElement("span");
+    span.className = "toast-msg";
+    span.textContent = msg;
+    el.appendChild(span);
+
+    if (opts.actionLabel && typeof opts.onAction === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-action";
+      btn.textContent = opts.actionLabel;
+      let acted = false;
+      btn.addEventListener("click", () => {
+        if (acted) return;
+        acted = true;
+        el.remove();
+        opts.onAction();
+      });
+      el.appendChild(btn);
+    }
+
     stack.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    const duration = Number.isFinite(opts.durationMs) ? opts.durationMs : opts.actionLabel ? 5500 : 3200;
+    let timerId = setTimeout(() => el.remove(), duration);
+    el.addEventListener("mouseenter", () => {
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+    });
+    el.addEventListener("mouseleave", () => {
+      if (!timerId) timerId = setTimeout(() => el.remove(), 2200);
+    });
+  }
+
+  function updatePillCount(pillEl, count) {
+    if (!pillEl) return;
+    if (!pillEl.dataset.baseLabel) {
+      pillEl.dataset.baseLabel = pillEl.textContent.trim();
+    }
+    pillEl.innerHTML = `${escapeHtml(pillEl.dataset.baseLabel)} <span class="pill-count mono${count === 0 ? " is-zero" : ""}">${count}</span>`;
+  }
+
+  function recomputeLocalCounts() {
+    if (!state.data) return;
+    state.data.meta = state.data.meta || {};
+    const c = (state.data.meta.counts = state.data.meta.counts || {});
+    const emails = (state.data.emails || []).filter((e) => !e.triage?.hidden && !e.triage?.irrelevant);
+    c.urgent_count = emails.filter((e) => e.category === "Urgent" && !e.triage?.done && !isSnoozed(e)).length;
+    c.unread_count = emails.filter((e) => e.is_unread && !e.triage?.done).length;
+    c.new_drive_count = (state.data.drive_files || []).filter(
+      (f) => f.is_new && !f.triage?.done && !f.triage?.hidden && !f.triage?.irrelevant
+    ).length;
+    c.open_tasks_count = (state.data.tasks || []).filter((t) => !t.completed).length;
+  }
+
+  async function refreshDashboardData() {
+    if (IS_SNAPSHOT) {
+      toast("Snapshot mode is offline");
+      return;
+    }
+    const btn = document.getElementById("btn-sync-refresh");
+    btn?.classList.add("is-spinning");
+    try {
+      await loadData();
+      playSound("confirm");
+      toast("Dashboard refreshed");
+    } catch (err) {
+      toast(`Refresh failed: ${err.message}`);
+    } finally {
+      btn?.classList.remove("is-spinning");
+    }
   }
 
   function loadSnapshotOverrides() {
@@ -910,9 +981,32 @@
   }
 
   function renderInbox() {
+    const allEmails = filteredEmails();
+    document.querySelectorAll("#inbox-filter-pills .pill[data-filter]").forEach((pill) => {
+      const pf = pill.dataset.filter;
+      const cnt = allEmails.filter((em) => {
+        const tr = em.triage || {};
+        const sn = isSnoozed(em);
+        const irr = Boolean(tr.irrelevant);
+        if (pf === "irrelevant") return irr;
+        if (irr) return false;
+        if (pf === "active") return !tr.done && !sn;
+        if (pf === "Urgent") return em.category === "Urgent" && !tr.done;
+        if (pf === "Classroom") return em.category === "Classroom" && !tr.done;
+        if (pf === "Med School") return em.category === "Med School" && !tr.done;
+        if (pf === "Personal") return em.category === "Personal" && !tr.done;
+        if (pf === "unread") return Boolean(em.is_unread) && !tr.done;
+        if (pf === "pinned") return Boolean(tr.pinned);
+        if (pf === "snoozed") return sn;
+        if (pf === "done") return Boolean(tr.done);
+        return true;
+      }).length;
+      updatePillCount(pill, cnt);
+    });
+
     const f = state.inboxFilter;
     const q = state.inboxQuery.trim().toLowerCase();
-    const list = filteredEmails().filter((em) => {
+    const list = allEmails.filter((em) => {
       const tr = em.triage || {};
       const sn = isSnoozed(em);
       const irr = Boolean(tr.irrelevant);
@@ -1011,6 +1105,17 @@
     const allDrive = filteredDrive();
     const libDriveCount = document.getElementById("lib-count-drive");
     if (libDriveCount) libDriveCount.textContent = String(allDrive.filter((df) => !df.triage?.irrelevant).length);
+
+    document.querySelectorAll("#drive-filter-pills .pill[data-dfilter]").forEach((pill) => {
+      const f = pill.dataset.dfilter;
+      let cnt = 0;
+      if (f === "irrelevant") cnt = allDrive.filter((df) => Boolean(df.triage?.irrelevant)).length;
+      else if (f === "all") cnt = allDrive.filter((df) => !df.triage?.irrelevant).length;
+      else if (f === "new") cnt = allDrive.filter((df) => !df.triage?.irrelevant && df.is_new).length;
+      else cnt = allDrive.filter((df) => !df.triage?.irrelevant && df.file_kind === f).length;
+      updatePillCount(pill, cnt);
+    });
+
     const dfFilter = state.driveFilter;
     const q = state.driveQuery.trim().toLowerCase();
     const list = allDrive.filter((df) => {
@@ -1192,6 +1297,12 @@
     const allStudio = (state.data.studio_artifacts || []).filter((st) => !isHiddenOrIrrelevant(st));
     const libStudioCount = document.getElementById("lib-count-studio");
     if (libStudioCount) libStudioCount.textContent = String(allStudio.length);
+
+    document.querySelectorAll("#studio-filter-pills .pill[data-stfilter]").forEach((pill) => {
+      const f = pill.dataset.stfilter;
+      const cnt = f === "all" ? allStudio.length : allStudio.filter((st) => st.kind === f).length;
+      updatePillCount(pill, cnt);
+    });
 
     const q = state.studioQuery.trim().toLowerCase();
     const list = allStudio.filter((st) => {
@@ -1477,6 +1588,7 @@
     });
     document.getElementById("lib-pane-drive")?.classList.toggle("active", next === "drive");
     document.getElementById("lib-pane-studio")?.classList.toggle("active", next === "studio");
+    if (state.view === "library") syncLocationHash(false);
   }
 
   function syncSidebarSubjectHighlight() {
@@ -1485,7 +1597,64 @@
     });
   }
 
-  function switchView(viewName) {
+  function syncLocationHash(push = false) {
+    let hash = `#${state.view}`;
+    if (state.view === "library") hash = `#library/${state.libraryTab || "drive"}`;
+    else if (state.view === "subjects" && state.selectedSubject) {
+      hash = `#subjects/${encodeURIComponent(state.selectedSubject)}`;
+    }
+    try {
+      localStorage.setItem(
+        VIEW_STORAGE_KEY,
+        JSON.stringify({
+          view: state.view,
+          libraryTab: state.libraryTab,
+          selectedSubject: state.selectedSubject,
+        })
+      );
+    } catch {}
+    if (window.location.hash !== hash) {
+      try {
+        if (push) history.pushState(null, "", hash);
+        else history.replaceState(null, "", hash);
+      } catch {
+        window.location.hash = hash;
+      }
+    }
+  }
+
+  function restoreViewFromHashOrStorage() {
+    const valid = new Set(["overview", "inbox", "schedule", "library", "focus", "subjects", "drive", "studio", "goals"]);
+    const rawHash = (window.location.hash || "").replace(/^#/, "").trim();
+    if (rawHash) {
+      const [head, tail] = rawHash.split("/");
+      if (head === "library") {
+        if (tail === "studio" || tail === "drive") switchLibraryTab(tail);
+        switchView("library", { skipHash: true, scrollTop: false });
+        return;
+      }
+      if (head === "subjects") {
+        if (tail) state.selectedSubject = decodeURIComponent(tail);
+        switchView("subjects", { skipHash: true, scrollTop: false });
+        renderSubjects();
+        return;
+      }
+      if (valid.has(head)) {
+        switchView(head, { skipHash: true, scrollTop: false });
+        return;
+      }
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(VIEW_STORAGE_KEY) || "null");
+      if (saved && valid.has(saved.view)) {
+        if (saved.libraryTab) switchLibraryTab(saved.libraryTab);
+        if (saved.selectedSubject) state.selectedSubject = saved.selectedSubject;
+        switchView(saved.view, { skipHash: true, scrollTop: false });
+      }
+    } catch {}
+  }
+
+  function switchView(viewName, opts = {}) {
     if (viewName === "drive") {
       switchLibraryTab("drive");
       viewName = "library";
@@ -1505,6 +1674,11 @@
     if (viewName === "overview" && state.pomo.phase === "idle") {
       requestAnimationFrame(() => syncWheelsToMinutes(state.pomo.minutes, false));
     }
+    if (opts.scrollTop !== false && window.scrollY > 80) {
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    }
+    if (!opts.skipHash) syncLocationHash(true);
   }
 
   async function runBulkAction(action, explicitItems = null) {
@@ -1574,21 +1748,34 @@
   async function sendTriage(itemType, itemId, patch) {
     const listMap = { email: "emails", drive: "drive_files", event: "events", studio: "studio_artifacts" };
     const target = (state.data[listMap[itemType]] || []).find((x) => x.id === itemId);
-    if (target) target.triage = { ...(target.triage || {}), ...patch };
+    const prevTriage = target?.triage ? { ...target.triage } : {};
+    if (target) {
+      target.triage = { ...prevTriage, ...patch };
+      if (patch.clear_snooze) target.triage.snoozed_until = "";
+    }
+    recomputeLocalCounts();
+    renderAll();
 
     if (IS_SNAPSHOT) {
       saveSnapshotOverrides((ov) => {
         ov.triage = ov.triage || {};
         ov.triage[`${itemType}:${itemId}`] = target?.triage || patch;
       });
-      renderAll();
-      return;
+      return { ok: true, prevTriage };
     }
-    await apiFetch(`/api/triage/${encodeURIComponent(itemType)}/${encodeURIComponent(itemId)}`, {
-      method: "POST",
-      body: JSON.stringify(patch),
-    });
-    await loadData();
+    try {
+      await apiFetch(`/api/triage/${encodeURIComponent(itemType)}/${encodeURIComponent(itemId)}`, {
+        method: "POST",
+        body: JSON.stringify(patch),
+      });
+      return { ok: true, prevTriage };
+    } catch (err) {
+      if (target) target.triage = prevTriage;
+      recomputeLocalCounts();
+      renderAll();
+      toast(`Could not save triage: ${err.message}`);
+      return { ok: false, prevTriage };
+    }
   }
 
   function taskPayloadFromItem(itemType, itemId) {
@@ -2105,6 +2292,7 @@
     const btn = document.getElementById("appearance-picker-btn");
     const tag = document.getElementById("sound-material-tag");
     const testBtn = document.getElementById("sound-test-btn");
+    const timerTestBtn = document.getElementById("sound-timer-test-btn");
     const isMuted = state.soundLevel === "off";
 
     if (btn) {
@@ -2118,6 +2306,7 @@
       b.classList.toggle("active", b.dataset.setSound === state.soundLevel);
     });
     if (testBtn) testBtn.disabled = isMuted;
+    if (timerTestBtn) timerTestBtn.disabled = isMuted;
   }
 
   function setSoundLevel(level, playFeedback = true) {
@@ -2138,6 +2327,16 @@
     }
     if (soundEngine.ctx.state === "suspended") {
       void soundEngine.ctx.resume().catch(() => {});
+    }
+    if (!soundEngine.limiter && typeof ctx.createDynamicsCompressor === "function") {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-14, ctx.currentTime);
+      comp.knee.setValueAtTime(12, ctx.currentTime);
+      comp.ratio.setValueAtTime(6, ctx.currentTime);
+      comp.attack.setValueAtTime(0.003, ctx.currentTime);
+      comp.release.setValueAtTime(0.15, ctx.currentTime);
+      comp.connect(ctx.destination);
+      soundEngine.limiter = comp;
     }
     if (!soundEngine.noiseBuf) {
       const sr = soundEngine.ctx.sampleRate;
@@ -2168,7 +2367,7 @@
 
     src.connect(filter);
     filter.connect(g);
-    g.connect(ctx.destination);
+    g.connect(soundEngine.limiter || ctx.destination);
     src.start(t);
     src.stop(t + dur + 0.005);
   }
@@ -2188,7 +2387,7 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(soundEngine.limiter || ctx.destination);
     osc.start(t);
     osc.stop(t + dur + 0.01);
   }
@@ -2232,48 +2431,65 @@
       }
 
       if (kind === "timer-start") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.015, freq: prof.noiseFreq * 1.1, q: prof.noiseQ, gain: 0.05 * vol });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 0.75, endHz: prof.baseHz, dur: 0.055, gain: 0.045 * vol });
-        scheduleTone(ctx, now + 0.045, { wave: prof.accentWave, startHz: prof.baseHz, endHz: prof.baseHz * 1.25, dur: 0.09, gain: 0.045 * vol });
+        scheduleNoiseBurst(ctx, now, { dur: 0.016, freq: prof.noiseFreq * 1.1, q: prof.noiseQ, gain: Math.min(0.16, 0.11 * vol) });
+        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 0.75, endHz: prof.baseHz, dur: 0.065, gain: Math.min(0.16, 0.11 * vol) });
+        scheduleTone(ctx, now + 0.048, { wave: prof.accentWave, startHz: prof.baseHz, endHz: prof.baseHz * 1.25, dur: 0.11, gain: Math.min(0.18, 0.12 * vol) });
         return;
       }
 
       if (kind === "timer-pause") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.012, freq: prof.noiseFreq * 0.85, q: prof.noiseQ, gain: 0.038 * vol });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, endHz: prof.baseHz * 0.68, dur: 0.065, gain: 0.04 * vol });
+        scheduleNoiseBurst(ctx, now, { dur: 0.014, freq: prof.noiseFreq * 0.85, q: prof.noiseQ, gain: Math.min(0.14, 0.09 * vol) });
+        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, endHz: prof.baseHz * 0.68, dur: 0.075, gain: Math.min(0.15, 0.10 * vol) });
         return;
       }
 
       if (kind === "timer-reset") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.012, freq: prof.noiseFreq * 1.05, q: prof.noiseQ, gain: 0.042 * vol });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 1.12, endHz: prof.baseHz * 0.85, dur: 0.04, gain: 0.035 * vol });
-        scheduleNoiseBurst(ctx, now + 0.048, { dur: 0.012, freq: prof.noiseFreq * 0.82, q: prof.noiseQ, gain: 0.038 * vol });
-        scheduleTone(ctx, now + 0.048, { wave: prof.wave, startHz: prof.baseHz * 0.84, endHz: prof.baseHz * 0.62, dur: 0.05, gain: 0.032 * vol });
+        scheduleNoiseBurst(ctx, now, { dur: 0.014, freq: prof.noiseFreq * 1.05, q: prof.noiseQ, gain: Math.min(0.14, 0.095 * vol) });
+        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 1.12, endHz: prof.baseHz * 0.85, dur: 0.05, gain: Math.min(0.14, 0.09 * vol) });
+        scheduleNoiseBurst(ctx, now + 0.05, { dur: 0.014, freq: prof.noiseFreq * 0.82, q: prof.noiseQ, gain: Math.min(0.13, 0.085 * vol) });
+        scheduleTone(ctx, now + 0.05, { wave: prof.wave, startHz: prof.baseHz * 0.84, endHz: prof.baseHz * 0.62, dur: 0.06, gain: Math.min(0.13, 0.085 * vol) });
         return;
       }
 
       if (kind === "mode-switch") {
         const up = !opts.isBreak;
-        scheduleNoiseBurst(ctx, now, { dur: 0.011, freq: prof.noiseFreq, q: prof.noiseQ, gain: 0.036 * vol });
+        scheduleNoiseBurst(ctx, now, { dur: 0.012, freq: prof.noiseFreq, q: prof.noiseQ, gain: Math.min(0.12, 0.08 * vol) });
         scheduleTone(ctx, now, {
           wave: prof.accentWave,
           startHz: up ? prof.baseHz * 0.9 : prof.baseHz * 1.08,
           endHz: up ? prof.baseHz * 1.18 : prof.baseHz * 0.82,
-          dur: 0.055,
-          gain: 0.035 * vol,
+          dur: 0.065,
+          gain: Math.min(0.14, 0.09 * vol),
         });
         return;
       }
 
       if (kind === "timer-complete" || kind === "break-complete") {
-        const notes = kind === "break-complete" ? prof.breakNotes : prof.chimeNotes;
-        notes.forEach((hz, idx) => {
-          scheduleTone(ctx, now + idx * 0.095, {
-            wave: idx % 2 === 0 ? prof.accentWave : prof.wave,
-            startHz: hz,
-            dur: kind === "break-complete" ? 0.34 : 0.46,
-            gain: 0.055 * vol,
-            attack: 0.008,
+        const isBreak = kind === "break-complete";
+        const notes = isBreak ? prof.breakNotes : prof.chimeNotes;
+        const mainGain = Math.min(0.42, (isBreak ? 0.27 : 0.30) * vol);
+        const overtoneGain = Math.min(0.16, (isBreak ? 0.10 : 0.11) * vol);
+        const dur = isBreak ? 0.40 : 0.52;
+        const phrases = isBreak ? [0, 0.48] : [0, 0.62];
+
+        phrases.forEach((phraseOffset, pIdx) => {
+          notes.forEach((hz, idx) => {
+            const noteT = now + phraseOffset + idx * 0.095;
+            const pitchMult = pIdx === 1 && !isBreak ? 1.06 : 1;
+            scheduleTone(ctx, noteT, {
+              wave: idx % 2 === 0 ? prof.accentWave : prof.wave,
+              startHz: hz * pitchMult,
+              dur,
+              gain: mainGain,
+              attack: 0.006,
+            });
+            scheduleTone(ctx, noteT, {
+              wave: "sine",
+              startHz: hz * pitchMult * 2,
+              dur: dur * 0.72,
+              gain: overtoneGain,
+              attack: 0.005,
+            });
           });
         });
         return;
@@ -3045,6 +3261,9 @@
       if (e.target.closest("#sound-test-btn")) {
         playSound("theme-preview");
       }
+      if (e.target.closest("#sound-timer-test-btn")) {
+        playSound("timer-complete");
+      }
     });
 
     themeMenu?.addEventListener("click", (e) => {
@@ -3186,26 +3405,77 @@
           playSound("triage");
           await sendTriage(itemType, itemId, { pinned: !tr.pinned });
         } else if (act === "done") {
+          const nextDone = !tr.done;
           playSound("triage");
-          await sendTriage(itemType, itemId, { done: !tr.done, clear_snooze: true });
+          const res = await sendTriage(itemType, itemId, { done: nextDone, clear_snooze: true });
+          if (res?.ok) {
+            const prev = res.prevTriage || {};
+            toast(nextDone ? "Marked done" : "Reopened", {
+              actionLabel: "Undo",
+              onAction: () => {
+                playSound("task-undo");
+                void sendTriage(itemType, itemId, {
+                  done: Boolean(prev.done),
+                  snoozed_until: prev.snoozed_until || "",
+                  clear_snooze: !prev.snoozed_until,
+                });
+              },
+            });
+          }
         } else if (act === "irrelevant") {
           const nextIrr = !tr.irrelevant;
           playSound(nextIrr ? "delete" : "triage");
-          await sendTriage(itemType, itemId, { irrelevant: nextIrr, done: false });
-          toast(nextIrr ? "Marked as irrelevant" : "Restored to active feed");
+          const res = await sendTriage(itemType, itemId, { irrelevant: nextIrr, done: false });
+          if (res?.ok) {
+            const prev = res.prevTriage || {};
+            toast(nextIrr ? "Marked as irrelevant" : "Restored to active feed", {
+              actionLabel: "Undo",
+              onAction: () => {
+                playSound("task-undo");
+                void sendTriage(itemType, itemId, {
+                  irrelevant: Boolean(prev.irrelevant),
+                  done: Boolean(prev.done),
+                });
+              },
+            });
+          }
         } else if (act === "delete") {
           await runBulkAction("delete", [{ item_type: itemType, item_id: itemId }]);
         } else if (act === "snooze-4h") {
           const until = new Date(Date.now() + 4 * 3600 * 1000).toISOString();
           playSound("triage");
-          await sendTriage(itemType, itemId, { snoozed_until: until });
-          toast("Snoozed for 4 hours");
+          const res = await sendTriage(itemType, itemId, { snoozed_until: until });
+          if (res?.ok) {
+            const prev = res.prevTriage || {};
+            toast("Snoozed for 4 hours", {
+              actionLabel: "Undo",
+              onAction: () => {
+                playSound("task-undo");
+                void sendTriage(itemType, itemId, {
+                  snoozed_until: prev.snoozed_until || "",
+                  clear_snooze: !prev.snoozed_until,
+                });
+              },
+            });
+          }
         } else if (act === "snooze-tmrw") {
           const d = new Date(Date.now() + 86400000);
           d.setHours(7, 0, 0, 0);
           playSound("triage");
-          await sendTriage(itemType, itemId, { snoozed_until: d.toISOString() });
-          toast("Snoozed until tomorrow 7:00 AM");
+          const res = await sendTriage(itemType, itemId, { snoozed_until: d.toISOString() });
+          if (res?.ok) {
+            const prev = res.prevTriage || {};
+            toast("Snoozed until tomorrow 7:00 AM", {
+              actionLabel: "Undo",
+              onAction: () => {
+                playSound("task-undo");
+                void sendTriage(itemType, itemId, {
+                  snoozed_until: prev.snoozed_until || "",
+                  clear_snooze: !prev.snoozed_until,
+                });
+              },
+            });
+          }
         } else if (act === "note") {
           state.noteTarget = { itemType, itemId, label: item?.subject || item?.name || item?.title || itemId };
           document.getElementById("note-item-label").textContent = state.noteTarget.label;
@@ -3233,14 +3503,22 @@
       if (taskDel) {
         const row = taskDel.closest("[data-task-id]");
         const id = Number(row.dataset.taskId);
+        const prevTasks = [...(state.data.tasks || [])];
         playSound("delete");
+        state.data.tasks = prevTasks.filter((t) => t.id !== id);
+        recomputeLocalCounts();
+        renderAll();
         if (IS_SNAPSHOT) {
-          state.data.tasks = state.data.tasks.filter((t) => t.id !== id);
           saveSnapshotOverrides((ov) => { ov.tasks = state.data.tasks; });
-          renderAll();
         } else {
-          await apiFetch(`/api/tasks/${id}`, { method: "DELETE" });
-          await loadData();
+          try {
+            await apiFetch(`/api/tasks/${id}`, { method: "DELETE" });
+          } catch (err) {
+            state.data.tasks = prevTasks;
+            recomputeLocalCounts();
+            renderAll();
+            toast(`Could not delete task: ${err.message}`);
+          }
         }
         return;
       }
@@ -3262,15 +3540,23 @@
         const row = e.target.closest("[data-task-id]");
         const id = Number(row.dataset.taskId);
         const completed = e.target.checked;
+        const t = (state.data.tasks || []).find((x) => x.id === id);
+        const prevVal = t ? t.completed : completed ? 0 : 1;
         playSound(completed ? "task-done" : "task-undo");
+        if (t) t.completed = completed ? 1 : 0;
+        recomputeLocalCounts();
+        renderAll();
         if (IS_SNAPSHOT) {
-          const t = state.data.tasks.find((x) => x.id === id);
-          if (t) t.completed = completed ? 1 : 0;
           saveSnapshotOverrides((ov) => { ov.tasks = state.data.tasks; });
-          renderAll();
         } else {
-          await apiFetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ completed }) });
-          await loadData();
+          try {
+            await apiFetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ completed }) });
+          } catch (err) {
+            if (t) t.completed = prevVal;
+            recomputeLocalCounts();
+            renderAll();
+            toast(`Could not update task: ${err.message}`);
+          }
         }
       }
     });
@@ -3461,10 +3747,9 @@
       if (e.key === "Escape") {
         if (state.paletteOpen) closePalette();
         document.querySelectorAll(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
-        const tm = document.getElementById("theme-menu");
-        if (tm) tm.classList.add("hidden");
-        const sm = document.getElementById("sound-menu");
-        if (sm) sm.classList.add("hidden");
+        const am = document.getElementById("appearance-menu");
+        if (am) am.classList.add("hidden");
+        document.getElementById("appearance-picker-btn")?.setAttribute("aria-expanded", "false");
         const qm = document.getElementById("quick-add-menu");
         if (qm) qm.classList.add("hidden");
         document.getElementById("quick-add-btn")?.setAttribute("aria-expanded", "false");
@@ -3483,6 +3768,52 @@
         } else if (e.key === "Enter") {
           e.preventDefault();
           executePaletteItem(state.paletteItems[state.paletteIndex]);
+        }
+        return;
+      }
+      const isTyping =
+        e.target &&
+        (e.target.tagName === "INPUT" ||
+          e.target.tagName === "TEXTAREA" ||
+          e.target.tagName === "SELECT" ||
+          e.target.isContentEditable);
+      const anyModalOpen = Boolean(document.querySelector(".modal-backdrop:not(.hidden)"));
+      if (!isTyping && !anyModalOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const viewByKey = { 1: "overview", 2: "inbox", 3: "schedule", 4: "library", 5: "focus" };
+        if (viewByKey[e.key]) {
+          e.preventDefault();
+          switchView(viewByKey[e.key]);
+          return;
+        }
+        if (e.key === "/") {
+          e.preventDefault();
+          if (state.view === "inbox") document.getElementById("inbox-search")?.focus();
+          else if (state.view === "library") {
+            const targetId = state.libraryTab === "studio" ? "studio-search" : "drive-search";
+            document.getElementById(targetId)?.focus();
+          } else {
+            openPalette();
+          }
+          return;
+        }
+        if (e.key === "n") {
+          e.preventDefault();
+          document.getElementById("btn-new-task")?.click();
+          return;
+        }
+        if (e.key === "N" && e.shiftKey) {
+          e.preventDefault();
+          document.getElementById("btn-new-deadline")?.click();
+          return;
+        }
+        if ((e.key === "[" || e.key === "]") && state.view === "library") {
+          e.preventDefault();
+          switchLibraryTab(e.key === "[" ? "drive" : "studio");
+          return;
+        }
+        if (e.key === "r") {
+          e.preventDefault();
+          void refreshDashboardData();
         }
       }
     });
@@ -3604,11 +3935,19 @@
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) updateClock();
     });
+    const syncRefreshBtn = document.getElementById("btn-sync-refresh");
+    if (syncRefreshBtn) {
+      if (IS_SNAPSHOT) syncRefreshBtn.classList.add("hidden");
+      else syncRefreshBtn.addEventListener("click", () => void refreshDashboardData());
+    }
+    window.addEventListener("hashchange", () => restoreViewFromHashOrStorage());
     renderPomoUI();
     requestAnimationFrame(() => syncWheelsToMinutes(state.pomo.minutes, false));
-    loadData().catch((err) => {
-      console.error(err);
-      toast(`Failed to load data: ${err.message}`);
-    });
+    loadData()
+      .then(() => restoreViewFromHashOrStorage())
+      .catch((err) => {
+        console.error(err);
+        toast(`Failed to load data: ${err.message}`);
+      });
   });
 })();
