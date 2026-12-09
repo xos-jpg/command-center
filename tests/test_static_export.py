@@ -78,6 +78,10 @@ def test_export_snapshot_is_self_contained_and_escaped(tmp_path: pathlib.Path) -
     assert "btn-sync-refresh" in html
     assert "palette-footer" in html
     assert "createDynamicsCompressor" in html
+    assert "goals-pomo-min-input" in html
+    assert "goals-pomo-dec" in html
+    assert "goals-pomo-inc" in html
+    assert "pomo-break-presets" in html
     assert "kpi-next-milestone-value" in html
     assert "data-countdown-target" in html
     assert "updateCountdowns" in html

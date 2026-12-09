@@ -278,7 +278,7 @@
   }
 
   const THEMES = [
-    { id: "obsidian", label: "Obsidian", mode: "dark", fontHint: "Inter · JetBrains Mono", swatches: ["#090b10", "#11141c", "#6366f1"] },
+    { id: "obsidian", label: "Obsidian", mode: "dark", fontHint: "Inter · IBM Plex Mono", swatches: ["#090b10", "#11141c", "#3b82f6"] },
     { id: "clinical", label: "Midnight Clinical", mode: "dark", fontHint: "Chakra Petch · IBM Plex", swatches: ["#061014", "#0b181f", "#14b8a6"] },
     { id: "nord", label: "Nordic Frost", mode: "dark", fontHint: "Syne · DM Sans · Fira", swatches: ["#191e28", "#212734", "#7dd3fc"] },
     { id: "mocha", label: "Catppuccin Mocha", mode: "dark", fontHint: "Bricolage · Nunito · Space", swatches: ["#13121c", "#1b1927", "#c084fc"] },
@@ -565,7 +565,7 @@
       stMeta.textContent = `${d.emails.length} emails · ${d.events.length} events · ${d.drive_files.length} files`;
     } else {
       dot.classList.add("warn");
-      stText.textContent = "Not synced yet";
+      stText.textContent = "No data loaded";
       stMeta.textContent = "Run sync.py --full";
     }
     const snapLink = document.getElementById("snapshot-drive-link");
@@ -973,7 +973,7 @@
               <span class="task-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
               ${subjectChipHtml(t.subject_tag)}
               ${t.source_url ? `<a class="act-btn" href="${safeUrl(t.source_url)}" target="_blank" rel="noopener">↗</a>` : ""}
-              <button class="act-btn task-del" title="Delete task">✕</button>
+              <button class="act-btn task-del" title="Delete task" aria-label="Delete task"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>`
           )
           .join("")
@@ -1841,6 +1841,9 @@
   }
 
   // Pomodoro & Focus Wheel Controller
+  const FOCUS_PRESETS = [15, 25, 50, 90];
+  const BREAK_PRESETS = [5, 10, 15, 20];
+
   function sanitizeWheelMinutes(val, fallback = 25) {
     const n = Number(val);
     if (!Number.isFinite(n)) return fallback;
@@ -1848,11 +1851,33 @@
     return Math.max(5, Math.min(240, Math.round(clamped / 5) * 5));
   }
 
+  function sanitizeDurationMinutes(val, isBreak = false, fallback = 25) {
+    const n = Math.round(Number(val));
+    if (!Number.isFinite(n)) return fallback;
+    const max = isBreak ? 60 : 240;
+    return Math.max(1, Math.min(max, n));
+  }
+
+  function setActivePomoMinutes(mins, opts = {}) {
+    if (state.pomo.phase !== "idle") return;
+    const isBreak = state.pomo.mode === "break";
+    const clamped = sanitizeDurationMinutes(mins, isBreak, isBreak ? 5 : 25);
+    if (isBreak) state.pomo.breakMinutes = clamped;
+    else state.pomo.focusMinutes = clamped;
+    state.pomo.minutes = clamped;
+    state.pomo.sessionTotalSeconds = clamped * 60;
+    state.pomo.secondsLeft = clamped * 60;
+    savePomoPrefs();
+    if (opts.sound !== false) playSound("wheel-min");
+    renderPomoUI();
+    requestAnimationFrame(() => syncWheelsToMinutes(clamped, false));
+  }
+
   function loadPomoPrefs() {
     try {
       const raw = JSON.parse(localStorage.getItem(FOCUS_PREFS_KEY) || "{}");
-      state.pomo.focusMinutes = sanitizeWheelMinutes(raw.focusMin, 25);
-      state.pomo.breakMinutes = sanitizeWheelMinutes(raw.breakMin, 5);
+      state.pomo.focusMinutes = sanitizeDurationMinutes(raw.focusMin, false, 25);
+      state.pomo.breakMinutes = sanitizeDurationMinutes(raw.breakMin, true, 5);
       state.pomo.mode = raw.mode === "break" ? "break" : "focus";
       if (typeof raw.subject === "string" && raw.subject.trim()) {
         state.pomo.subject = raw.subject.trim();
@@ -2228,11 +2253,36 @@
       const f = state.data.focus;
       gSub.textContent = `${f.today_minutes || 0}m focused today · ${f.streak_days || 0}d streak`;
     }
-    document.querySelectorAll(".goals-pomo-preset").forEach((btn) => {
-      const m = Number(btn.dataset.pomoMin);
-      btn.classList.toggle("active", !isBreak && p.focusMinutes === m);
+    const presets = isBreak ? BREAK_PRESETS : FOCUS_PRESETS;
+    const activeMin = isBreak ? p.breakMinutes : p.focusMinutes;
+    document.querySelectorAll(".goals-pomo-preset").forEach((btn, idx) => {
+      const m = presets[idx] ?? Number(btn.dataset.pomoMin);
+      btn.dataset.pomoMin = String(m);
+      btn.textContent = `${m}m`;
+      btn.classList.toggle("active", activeMin === m);
       btn.disabled = !isIdle;
     });
+    const minInput = document.getElementById("goals-pomo-min-input");
+    if (minInput) {
+      minInput.min = "1";
+      minInput.max = isBreak ? "60" : "240";
+      if (document.activeElement !== minInput) minInput.value = String(activeMin);
+      minInput.disabled = !isIdle;
+    }
+    const decBtn = document.getElementById("goals-pomo-dec");
+    const incBtn = document.getElementById("goals-pomo-inc");
+    if (decBtn) decBtn.disabled = !isIdle;
+    if (incBtn) incBtn.disabled = !isIdle;
+
+    const breakPresetsEl = document.getElementById("pomo-break-presets");
+    if (breakPresetsEl) {
+      breakPresetsEl.classList.toggle("hidden", !isBreak || !isIdle);
+      breakPresetsEl.querySelectorAll(".pomo-break-chip").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.breakMin) === p.breakMinutes);
+        btn.disabled = !isIdle;
+      });
+    }
+
     const showDoneBtn = Boolean(taskInfo && taskInfo.completable);
     for (const id of ["pomo-task-done-btn", "goals-pomo-task-done-btn"]) {
       const btn = document.getElementById(id);
@@ -2240,7 +2290,7 @@
     }
 
     if (pill && pillTime && pillTag) {
-      const showPill = !isIdle && state.view !== "overview" && state.view !== "goals";
+      const showPill = !isIdle && state.view !== "overview" && state.view !== "focus";
       pill.classList.toggle("hidden", !showPill);
       pill.classList.toggle("is-break", isBreak);
       pill.classList.toggle("is-paused", isPaused);
@@ -2704,8 +2754,8 @@
       border: g("--border", "#22293b"),
       text: g("--text", "#f1f5f9"),
       textMuted: g("--text-muted", "#94a3b8"),
-      accent: g("--accent", "#6366f1"),
-      accentSoft: g("--accent-soft", "rgba(99, 102, 241, 0.16)"),
+      accent: g("--accent", "#3b82f6"),
+      accentSoft: g("--accent-soft", "rgba(59, 130, 246, 0.16)"),
       green: g("--green", "#10b981"),
       greenSoft: g("--green-soft", "rgba(16, 185, 129, 0.14)"),
       amber: g("--amber", "#f59e0b"),
@@ -3714,18 +3764,36 @@
     });
     document.querySelectorAll(".goals-pomo-preset").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const mins = sanitizeWheelMinutes(btn.dataset.pomoMin, 25);
-        if (state.pomo.phase !== "idle") return;
-        state.pomo.mode = "focus";
-        state.pomo.focusMinutes = mins;
-        state.pomo.minutes = mins;
-        state.pomo.sessionTotalSeconds = mins * 60;
-        state.pomo.secondsLeft = mins * 60;
-        savePomoPrefs();
-        playSound("tick");
-        renderPomoUI();
-        requestAnimationFrame(() => syncWheelsToMinutes(mins, false));
+        setActivePomoMinutes(btn.dataset.pomoMin);
       });
+    });
+    document.querySelectorAll(".pomo-break-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setActivePomoMinutes(btn.dataset.breakMin);
+      });
+    });
+    document.getElementById("goals-pomo-dec")?.addEventListener("click", (e) => {
+      const isBreak = state.pomo.mode === "break";
+      const step = e.shiftKey ? (isBreak ? 5 : 1) : isBreak ? 1 : 5;
+      const curr = isBreak ? state.pomo.breakMinutes : state.pomo.focusMinutes;
+      setActivePomoMinutes(curr - step);
+    });
+    document.getElementById("goals-pomo-inc")?.addEventListener("click", (e) => {
+      const isBreak = state.pomo.mode === "break";
+      const step = e.shiftKey ? (isBreak ? 5 : 1) : isBreak ? 1 : 5;
+      const curr = isBreak ? state.pomo.breakMinutes : state.pomo.focusMinutes;
+      setActivePomoMinutes(curr + step);
+    });
+    const pomoMinInput = document.getElementById("goals-pomo-min-input");
+    pomoMinInput?.addEventListener("change", (e) => {
+      setActivePomoMinutes(e.target.value);
+    });
+    pomoMinInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        setActivePomoMinutes(e.target.value);
+        pomoMinInput.blur();
+      }
     });
     document.getElementById("topbar-pomo-pill")?.addEventListener("click", () => {
       switchView("focus");

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Command Center</title>
   <meta name="theme-color" id="meta-theme-color" content="#090b10" />
-  <link rel="icon" id="app-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' transform='translate(4 4)'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="icon" id="app-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' transform='translate(4 4)'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/g%3E%3C/svg%3E" />
   <script>
     (() => {
       try {
@@ -29,11 +29,10 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Chakra+Petch:wght@500;600;700&family=Courier+Prime:wght@400;700&family=DM+Sans:wght@400;500;600;700&family=Fira+Code:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Inconsolata:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto+Slab:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="ambient-glow" aria-hidden="true"></div>
 
   <div class="desktop-titlebar hidden" id="desktop-titlebar" role="banner">
     <div class="desktop-titlebar-drag pywebview-drag-region" id="desktop-titlebar-drag">
@@ -123,7 +122,9 @@
           <div class="sync-row">
             <span class="status-dot" id="sync-dot"></span>
             <span id="sync-status-text">Checking sync…</span>
-            <button type="button" class="sync-refresh-btn" id="btn-sync-refresh" title="Refresh dashboard data (R)" aria-label="Refresh dashboard data">↻</button>
+            <button type="button" class="sync-refresh-btn" id="btn-sync-refresh" title="Refresh dashboard data (R)" aria-label="Refresh dashboard data">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          </button>
           </div>
           <div class="sync-meta" id="sync-meta-text">—</div>
           <a class="snapshot-link hidden" id="snapshot-drive-link" href="#" target="_blank" rel="noopener">Open Mobile Snapshot ↗</a>
@@ -313,6 +314,12 @@
                       </div>
                     </div>
                     <div class="pomo-wheel-meta" id="pomo-wheel-meta">25 min · Pomodoro</div>
+                    <div class="pomo-break-presets hidden" id="pomo-break-presets" role="group" aria-label="Break Duration Presets">
+                      <button type="button" class="pill pomo-break-chip" data-break-min="5">5m</button>
+                      <button type="button" class="pill pomo-break-chip" data-break-min="10">10m</button>
+                      <button type="button" class="pill pomo-break-chip" data-break-min="15">15m</button>
+                      <button type="button" class="pill pomo-break-chip" data-break-min="20">20m</button>
+                    </div>
                   </div>
                   <div class="pomo-active-stage hidden" id="pomo-active-stage">
                     <div class="pomo-active-badge" id="pomo-active-badge">Focus · General</div>
@@ -486,11 +493,19 @@
                     </div>
                   </div>
                   <div class="goals-pomo-controls-col">
-                    <div class="goals-pomo-presets" id="goals-pomo-presets" role="group" aria-label="Quick Duration Presets">
-                      <button type="button" class="pill goals-pomo-preset" data-pomo-min="15">15m</button>
-                      <button type="button" class="pill goals-pomo-preset active" data-pomo-min="25">25m</button>
-                      <button type="button" class="pill goals-pomo-preset" data-pomo-min="50">50m</button>
-                      <button type="button" class="pill goals-pomo-preset" data-pomo-min="90">90m</button>
+                    <div class="goals-pomo-duration-row">
+                      <div class="goals-pomo-presets" id="goals-pomo-presets" role="group" aria-label="Quick Duration Presets">
+                        <button type="button" class="pill goals-pomo-preset" data-pomo-min="15">15m</button>
+                        <button type="button" class="pill goals-pomo-preset active" data-pomo-min="25">25m</button>
+                        <button type="button" class="pill goals-pomo-preset" data-pomo-min="50">50m</button>
+                        <button type="button" class="pill goals-pomo-preset" data-pomo-min="90">90m</button>
+                      </div>
+                      <div class="pomo-custom-stepper" id="goals-pomo-custom-wrap" title="Custom duration (minutes)">
+                        <button type="button" class="pomo-step-btn" id="goals-pomo-dec" aria-label="Decrease minutes">−</button>
+                        <input type="number" class="pomo-min-input mono" id="goals-pomo-min-input" min="1" max="240" value="25" aria-label="Duration in minutes" />
+                        <span class="pomo-min-unit">m</span>
+                        <button type="button" class="pomo-step-btn" id="goals-pomo-inc" aria-label="Increase minutes">+</button>
+                      </div>
                     </div>
                     <div class="pomo-task-row">
                       <select id="goals-pomo-task-select" class="select-sm pomo-task-select" aria-label="Focus Goal or Task"></select>
