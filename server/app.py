@@ -50,6 +50,8 @@ class TaskCreate(BaseModel):
     source_url: str = ""
     due_date: str = ""
     priority: str = "medium"
+    est_minutes: int = Field(default=0, ge=0, le=480)
+    scheduled_start: str = ""
 
 
 class TaskUpdate(BaseModel):
@@ -57,7 +59,21 @@ class TaskUpdate(BaseModel):
     subject_tag: str | None = None
     priority: str | None = None
     due_date: str | None = None
+    est_minutes: int | None = Field(default=None, ge=0, le=480)
+    scheduled_start: str | None = None
     completed: bool | None = None
+
+
+class HabitCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    icon: str = "✓"
+
+
+class RitualSave(BaseModel):
+    kind: str
+    intention: str = ""
+    study_target_min: int = Field(default=120, ge=15, le=720)
+    win_note: str = ""
 
 
 class DeadlineCreate(BaseModel):
@@ -152,6 +168,8 @@ def create_app(
             source_url=body.source_url,
             due_date=body.due_date,
             priority=body.priority,
+            est_minutes=body.est_minutes,
+            scheduled_start=body.scheduled_start,
         )
 
     @app.patch("/api/tasks/{task_id}")
@@ -291,6 +309,42 @@ def create_app(
     @app.get("/api/search")
     def search_all(q: str = Query(default="", min_length=1)) -> list[dict[str, Any]]:
         return database.search(q)
+
+    @app.get("/api/habits")
+    def get_habits() -> list[dict[str, Any]]:
+        return database.list_habits()
+
+    @app.post("/api/habits")
+    def add_habit(body: HabitCreate) -> dict[str, Any]:
+        return database.create_habit(name=body.name.strip(), icon=body.icon.strip() or "✓")
+
+    @app.post("/api/habits/{habit_id}/toggle")
+    def toggle_habit(habit_id: int) -> dict[str, Any]:
+        updated = database.toggle_habit_today(habit_id)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Habit not found")
+        return updated
+
+    @app.delete("/api/habits/{habit_id}")
+    def remove_habit(habit_id: int) -> dict[str, bool]:
+        if not database.delete_habit(habit_id):
+            raise HTTPException(status_code=404, detail="Habit not found")
+        return {"deleted": True}
+
+    @app.get("/api/rituals/today")
+    def get_rituals_today() -> dict[str, Any]:
+        return database.get_today_rituals()
+
+    @app.post("/api/rituals")
+    def save_daily_ritual(body: RitualSave) -> dict[str, Any]:
+        if body.kind not in {"morning", "evening"}:
+            raise HTTPException(status_code=400, detail="Invalid ritual kind")
+        return database.save_ritual(
+            kind=body.kind,
+            intention=body.intention,
+            study_target_min=body.study_target_min,
+            win_note=body.win_note,
+        )
 
     return app
 

@@ -2290,3 +2290,252 @@ html.is-desktop-shell #view-library .view-toolbar {
   border-color: rgba(16, 185, 129, 0.45);
   color: var(--green);
 }
+
+/* Habits, Workload Meter, Cycle/Flow, Ambient Audio, Subject Mix & Daily Rituals */
+.habit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ritual-intention-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(99, 102, 241, 0.38);
+  color: var(--text);
+}
+.habit-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.habit-pill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 4px 2px 2px;
+  transition: border-color 0.14s, background 0.14s;
+}
+.habit-pill.done {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+.habit-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.habit-pill.done .habit-toggle-btn {
+  color: var(--green);
+  font-weight: 600;
+}
+.habit-streak {
+  font-size: 10.5px;
+  color: var(--amber);
+}
+.habit-del-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 5px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s, color 0.14s;
+}
+.habit-pill:hover .habit-del-btn { opacity: 0.85; }
+.habit-del-btn:hover { color: var(--red); }
+.habit-add-btn {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.habit-add-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.workload-meter {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.workload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  margin-bottom: 6px;
+}
+.workload-sub { color: var(--text-dim); font-size: 11px; }
+.workload-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.workload-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+.workload-fill.is-heavy { background: var(--amber); }
+
+.timeline-row.is-task {
+  cursor: pointer;
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+}
+.quick-task-est { width: 64px; flex-shrink: 0; }
+.task-est-btn, .task-slot-btn {
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
+
+.pomo-cycle-row, .pomo-ambient-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.pomo-cycle-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+}
+.pomo-cycle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+}
+.pomo-cycle-dot.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.pomo-opt-btn, .pomo-ambient-btn {
+  padding: 3px 9px;
+  font-size: 11px;
+}
+.pomo-ambient-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-right: 2px;
+}
+.ambient-slider {
+  width: 76px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.is-overtime .pomo-display,
+.is-overtime .goals-pomo-display {
+  color: var(--amber);
+}
+
+.focus-insights-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.focus-peak-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.focus-peak-badge {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.focus-subject-mix {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.subject-mix-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  margin-bottom: 3px;
+}
+.subject-mix-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.subject-mix-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.ritual-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.ritual-tab {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ritual-tab.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ritual-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ritual-stat-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ritual-stat-box span { font-size: 14px; font-weight: 700; }
+.ritual-stat-box small { font-size: 10.5px; color: var(--text-dim); }
+.ritual-target-pills {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}

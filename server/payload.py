@@ -41,6 +41,8 @@ def build_bootstrap_payload(
     studio_artifacts = raw["studio_artifacts"]
     tasks = raw["tasks"]
     goals = raw.get("goals", [])
+    habits = raw.get("habits", [])
+    rituals = raw.get("rituals", {})
     custom_deadlines = raw["custom_deadlines"]
     focus = raw["focus"]
     last_sync = raw["last_sync"]
@@ -142,6 +144,8 @@ def build_bootstrap_payload(
         "studio_artifacts": studio_artifacts,
         "tasks": tasks,
         "goals": goals,
+        "habits": habits,
+        "rituals": rituals,
         "custom_deadlines": custom_deadlines,
         "countdowns": countdowns,
         "focus": focus,

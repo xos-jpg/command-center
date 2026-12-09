@@ -4,6 +4,7 @@
   const LOCAL_STORAGE_KEY = "vince_cc_snapshot_overrides_v1";
   const FOCUS_PREFS_KEY = "vince_cc_focus_prefs_v1";
   const SOUND_PREFS_KEY = "vince_cc_sound_prefs_v1";
+  const AMBIENT_PREFS_KEY = "vince_cc_ambient_prefs_v1";
   const VIEW_STORAGE_KEY = "vince_cc_last_view_v1";
   const DEFAULT_DOC_TITLE = document.title;
   const WHEEL_HOURS = [0, 1, 2, 3, 4];
@@ -105,6 +106,9 @@
     paletteItems: [],
     noteTarget: null,
     soundLevel: "normal",
+    ambient: { mode: "off", volume: 0.35 },
+    ritualTab: "morning",
+    ritualTargetMin: 120,
     pomo: {
       mode: "focus",
       focusMinutes: 25,
@@ -121,6 +125,12 @@
       suppressWheelSync: false,
       lastHourIdx: 0,
       lastMinIdx: 5,
+      autoCycle: false,
+      flowMode: false,
+      longBreakMinutes: 15,
+      sprintsCompleted: 0,
+      overtimeSeconds: 0,
+      overtimeChimed: false,
       pipWindow: null,
       pipVideo: null,
       pipCanvas: null,
@@ -939,25 +949,70 @@
           .join("")
       : `<div class="empty-state">No upcoming exams or custom deadlines.</div>`;
 
-    // 7-Day Timeline
+    // 7-Day Timeline (Calendar events + timeblocked Today tasks)
     const nowSec = Math.floor(Date.now() / 1000) - 3600;
     const sevenDaysSec = nowSec + 7 * 86400;
     const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-    const upcoming = (state.data.events || []).filter((ev) => ev.start_ts >= nowSec && ev.start_ts <= sevenDaysSec).slice(0, 12);
-    document.getElementById("overview-timeline").innerHTML = upcoming.length
-      ? upcoming
-          .map((ev) => {
-            const isToday = ev.start_iso.slice(0, 10) === todayStr;
-            return `
-              <div class="timeline-row ${ev.event_type === "exam" ? "exam" : ""} ${isToday ? "today" : ""}">
-                <div class="timeline-when">${escapeHtml(formatEventWhen(ev))}</div>
-                <div style="min-width:0">
-                  <div class="item-title" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(ev.title)}</div>
-                  <div class="item-sender">${subjectChipHtml(ev.subject_tag)} ${ev.location ? "· " + escapeHtml(ev.location) : ""}</div>
-                </div>
-              </div>`;
-          })
-          .join("")
+    const upcomingEvents = (state.data.events || []).filter((ev) => ev.start_ts >= nowSec && ev.start_ts <= sevenDaysSec);
+    const todayTimedEvents = (state.data.events || []).filter((ev) => !ev.is_all_day && ev.start_iso.slice(0, 10) === todayStr);
+    const scheduledTasks = (state.data.tasks || []).filter((t) => !t.completed && t.scheduled_start);
+
+    // Workload Meter
+    const wmEl = document.getElementById("workload-meter");
+    if (wmEl) {
+      let calMin = 0;
+      for (const ev of todayTimedEvents) {
+        const sMs = Date.parse(ev.start_iso);
+        const eMs = Date.parse(ev.end_iso);
+        if (Number.isFinite(sMs) && Number.isFinite(eMs) && eMs > sMs) {
+          calMin += Math.round((eMs - sMs) / 60000);
+        } else {
+          calMin += 60;
+        }
+      }
+      const openTasks = (state.data.tasks || []).filter((t) => !t.completed);
+      const taskMin = openTasks.reduce((acc, t) => acc + (Number(t.est_minutes) || (t.scheduled_start ? 30 : 0)), 0);
+      const totalMin = calMin + taskMin;
+      const pct = Math.min(100, Math.round((totalMin / (14 * 60)) * 100));
+      const fmtHm = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ""}`.trim() : `${m}m`);
+      wmEl.innerHTML = `
+        <div class="workload-row">
+          <span>Today's Load: <strong class="mono">${fmtHm(totalMin)}</strong></span>
+          <span class="workload-sub mono">Cal ${fmtHm(calMin)} · Tasks ${fmtHm(taskMin)}</span>
+        </div>
+        <div class="workload-track"><div class="workload-fill ${totalMin > 540 ? "is-heavy" : ""}" style="width:${pct}%"></div></div>
+      `;
+    }
+
+    const timelineItems = [
+      ...upcomingEvents.map((ev) => ({
+        sortKey: ev.start_iso,
+        html: `
+          <div class="timeline-row ${ev.event_type === "exam" ? "exam" : ""} ${ev.start_iso.slice(0, 10) === todayStr ? "today" : ""}">
+            <div class="timeline-when">${escapeHtml(formatEventWhen(ev))}</div>
+            <div style="min-width:0">
+              <div class="item-title" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(ev.title)}</div>
+              <div class="item-sender">${subjectChipHtml(ev.subject_tag)} ${ev.location ? "· " + escapeHtml(ev.location) : ""}</div>
+            </div>
+          </div>`,
+      })),
+      ...scheduledTasks.map((t) => ({
+        sortKey: `${todayStr}T${t.scheduled_start}:00+08:00`,
+        html: `
+          <div class="timeline-row today is-task" data-pomo-focus-task="task:${t.id}" title="Click to focus on this task">
+            <div class="timeline-when mono">Today ${escapeHtml(t.scheduled_start)}</div>
+            <div style="min-width:0">
+              <div class="item-title" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(t.title)}</div>
+              <div class="item-sender">${subjectChipHtml(t.subject_tag)} · Task · ${Number(t.est_minutes) || 30}m</div>
+            </div>
+          </div>`,
+      })),
+    ]
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+      .slice(0, 14);
+
+    document.getElementById("overview-timeline").innerHTML = timelineItems.length
+      ? timelineItems.map((x) => x.html).join("")
       : `<div class="empty-state">No events in the next 7 days.</div>`;
 
     // Focus + Today Tasks
@@ -972,12 +1027,107 @@
               <input type="checkbox" class="task-toggle" title="Mark task complete" ${t.completed ? "checked" : ""} />
               <span class="task-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
               ${subjectChipHtml(t.subject_tag)}
+              <button type="button" class="act-btn task-est-btn mono" data-task-est="${t.id}" title="Cycle estimated minutes">${t.est_minutes ? `${t.est_minutes}m` : "+m"}</button>
+              <button type="button" class="act-btn task-slot-btn mono" data-task-slot="${t.id}" title="Timeblock on Today's timeline">${t.scheduled_start ? escapeHtml(t.scheduled_start) : "◷"}</button>
               ${t.source_url ? `<a class="act-btn" href="${safeUrl(t.source_url)}" target="_blank" rel="noopener">↗</a>` : ""}
               <button class="act-btn task-del" title="Delete task" aria-label="Delete task"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>`
           )
           .join("")
       : `<div class="empty-state">No tasks yet. Promote an email or add one above.</div>`;
+
+    renderHabits();
+    renderRitualUI();
+  }
+
+  function renderHabits() {
+    const strip = document.getElementById("habit-strip");
+    if (!strip) return;
+    const habits = state.data?.habits || [];
+    strip.innerHTML = habits.length
+      ? habits
+          .map(
+            (h) => `
+            <div class="habit-pill ${h.completed_today ? "done" : ""}" data-habit-id="${h.id}">
+              <button type="button" class="habit-toggle-btn" data-habit-toggle="${h.id}" title="Toggle ${escapeHtml(h.name)}">
+                <span class="habit-icon">${escapeHtml(h.icon || "✓")}</span>
+                <span class="habit-name">${escapeHtml(h.name)}</span>
+                ${h.streak_days > 0 ? `<span class="habit-streak mono">${h.streak_days}d</span>` : ""}
+              </button>
+              <button type="button" class="habit-del-btn" data-habit-del="${h.id}" title="Remove habit" aria-label="Remove habit">×</button>
+            </div>`
+          )
+          .join("")
+      : `<span class="habit-empty">No habits yet</span>`;
+  }
+
+  function renderRitualUI() {
+    const rituals = state.data?.rituals || {};
+    const morning = rituals.morning || null;
+    const evening = rituals.evening || null;
+    const pill = document.getElementById("ritual-intention-pill");
+    if (pill) {
+      if (morning?.intention) {
+        pill.textContent = `🎯 ${morning.intention}`;
+        pill.classList.remove("hidden");
+      } else {
+        pill.classList.add("hidden");
+      }
+    }
+    const btn = document.getElementById("btn-daily-ritual");
+    if (btn) {
+      const hr = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila", hour: "numeric", hour12: false }));
+      const isEve = hr >= 17;
+      const done = isEve ? Boolean(evening) : Boolean(morning);
+      btn.textContent = isEve ? `☾ Shutdown${done ? " ✓" : ""}` : `☀ Plan Day${done ? " ✓" : ""}`;
+    }
+  }
+
+  function openRitualModal(tab = null) {
+    const hr = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila", hour: "numeric", hour12: false }));
+    const nextTab = tab || (hr >= 17 ? "evening" : "morning");
+    state.ritualTab = nextTab;
+    const rituals = state.data?.rituals || {};
+    const morning = rituals.morning || {};
+    const evening = rituals.evening || {};
+    state.ritualTargetMin = Number(morning.study_target_min) || 120;
+
+    document.querySelectorAll(".ritual-tab[data-ritual-tab]").forEach((b) => {
+      const active = b.dataset.ritualTab === nextTab;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+    document.getElementById("ritual-morning-fields")?.classList.toggle("hidden", nextTab !== "morning");
+    document.getElementById("ritual-evening-fields")?.classList.toggle("hidden", nextTab !== "evening");
+
+    const intInp = document.getElementById("ritual-intention-input");
+    if (intInp) intInp.value = morning.intention || "";
+    const winInp = document.getElementById("ritual-win-input");
+    if (winInp) winInp.value = evening.win_note || "";
+    document.querySelectorAll(".ritual-target-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.targetMin) === state.ritualTargetMin);
+    });
+
+    const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+    const todayEvs = (state.data?.events || []).filter((ev) => ev.start_iso.slice(0, 10) === todayStr).length;
+    const openTasks = (state.data?.tasks || []).filter((t) => !t.completed).length;
+    const doneTasks = (state.data?.tasks || []).filter((t) => t.completed).length;
+    const focusMin = state.data?.focus?.today_minutes || 0;
+    const habitsDone = (state.data?.habits || []).filter((h) => h.completed_today).length;
+    const habitsTotal = (state.data?.habits || []).length;
+
+    const sumEl = document.getElementById("ritual-summary");
+    if (sumEl) {
+      sumEl.innerHTML = `
+        <div class="ritual-stat-box"><span class="mono">${todayEvs}</span><small>Events Today</small></div>
+        <div class="ritual-stat-box"><span class="mono">${openTasks} / ${doneTasks}</span><small>Open / Done Tasks</small></div>
+        <div class="ritual-stat-box"><span class="mono">${focusMin}m</span><small>Focused Today</small></div>
+        <div class="ritual-stat-box"><span class="mono">${habitsDone}/${habitsTotal}</span><small>Habits Checked</small></div>
+      `;
+    }
+    document.getElementById("ritual-modal")?.classList.remove("hidden");
+    if (nextTab === "morning") intInp?.focus();
+    else winInp?.focus();
   }
 
   function renderInbox() {
@@ -1328,6 +1478,33 @@
       })
       .join("");
     renderFocusHeatmap(f);
+
+    const peakEl = document.getElementById("focus-peak-hour");
+    if (peakEl) {
+      peakEl.textContent = f.peak_hour ? `${f.peak_hour.label} (${f.peak_hour.minutes}m)` : "Log sessions to detect";
+    }
+    const mixEl = document.getElementById("focus-subject-mix");
+    if (mixEl) {
+      const mix = f.subject_mix || [];
+      mixEl.innerHTML = mix.length
+        ? mix
+            .map((m) => {
+              const th = subjectTheme(m.subject_tag);
+              const color = th?.tint_border || "var(--accent)";
+              return `
+                <div class="subject-mix-row">
+                  <div class="subject-mix-head">
+                    <span>${escapeHtml(m.subject_tag)}</span>
+                    <span class="mono">${m.minutes}m · ${m.pct}%</span>
+                  </div>
+                  <div class="subject-mix-track">
+                    <div class="subject-mix-fill" style="width:${Math.max(4, m.pct)}%;background:${escapeHtml(color)}"></div>
+                  </div>
+                </div>`;
+            })
+            .join("")
+        : `<div class="empty-state" style="padding:8px 0">No 30-day subject data yet.</div>`;
+    }
 
     document.getElementById("focus-history-list").innerHTML = (f.sessions || []).length
       ? f.sessions
@@ -1888,6 +2065,10 @@
       if (typeof raw.taskLabel === "string") {
         state.pomo.taskLabel = raw.taskLabel.trim();
       }
+      state.pomo.autoCycle = Boolean(raw.autoCycle);
+      state.pomo.flowMode = Boolean(raw.flowMode);
+      state.pomo.longBreakMinutes = sanitizeDurationMinutes(raw.longBreakMin, true, 15);
+      state.pomo.sprintsCompleted = Math.max(0, Number(raw.sprintsCompleted) || 0);
     } catch {
       // Keep defaults
     }
@@ -1907,6 +2088,10 @@
           subject: state.pomo.subject,
           taskKey: state.pomo.taskKey,
           taskLabel: state.pomo.taskLabel,
+          autoCycle: state.pomo.autoCycle,
+          flowMode: state.pomo.flowMode,
+          longBreakMin: state.pomo.longBreakMinutes,
+          sprintsCompleted: state.pomo.sprintsCompleted,
         })
       );
     } catch {
@@ -2169,6 +2354,146 @@
     attachDrumInput(mCol, WHEEL_MINS);
   }
 
+  // Web Audio Ambient Soundscapes (Brown Noise, Rain, Binaural Hum)
+  const ambientEngine = {
+    nodes: [],
+    masterGain: null,
+  };
+
+  function loadAmbientPrefs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(AMBIENT_PREFS_KEY) || "{}");
+      if (["off", "brown", "rain", "binaural"].includes(raw.mode)) state.ambient.mode = raw.mode;
+      if (Number.isFinite(Number(raw.volume))) state.ambient.volume = Math.max(0, Math.min(1, Number(raw.volume)));
+    } catch {}
+    updateAmbientUI();
+  }
+
+  function saveAmbientPrefs() {
+    try {
+      localStorage.setItem(AMBIENT_PREFS_KEY, JSON.stringify(state.ambient));
+    } catch {}
+  }
+
+  function updateAmbientUI() {
+    document.querySelectorAll(".pomo-ambient-btn[data-ambient]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ambient === state.ambient.mode);
+    });
+    const slider = document.getElementById("ambient-volume");
+    if (slider) slider.value = String(Math.round(state.ambient.volume * 100));
+  }
+
+  function stopAmbient(fadeSec = 0.2) {
+    const nodes = ambientEngine.nodes;
+    const mg = ambientEngine.masterGain;
+    ambientEngine.nodes = [];
+    ambientEngine.masterGain = null;
+    if (!nodes.length) return;
+    try {
+      const ctx = soundEngine.ctx;
+      if (ctx && mg) {
+        mg.gain.setTargetAtTime(0.0001, ctx.currentTime, Math.max(0.02, fadeSec / 3));
+      }
+      setTimeout(() => {
+        for (const n of nodes) {
+          try { n.stop?.(); } catch {}
+          try { n.disconnect?.(); } catch {}
+        }
+      }, Math.round(fadeSec * 1000) + 40);
+    } catch {}
+  }
+
+  function startAmbient(mode) {
+    stopAmbient(0.15);
+    if (!mode || mode === "off") return;
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const mg = ctx.createGain();
+      mg.gain.setValueAtTime(0.0001, ctx.currentTime);
+      mg.gain.setTargetAtTime(Math.max(0.001, state.ambient.volume * 0.22), ctx.currentTime, 0.15);
+      mg.connect(soundEngine.limiter || ctx.destination);
+      ambientEngine.masterGain = mg;
+
+      const sr = ctx.sampleRate;
+      const len = sr * 3;
+      const buf = ctx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      if (mode === "brown" || mode === "binaural") {
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = (last + 0.02 * w) / 1.02;
+          data[i] = Math.max(-1, Math.min(1, last * 3.4));
+        }
+      } else {
+        for (let i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      if (mode === "brown") {
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(360, ctx.currentTime);
+        src.connect(lp);
+        lp.connect(mg);
+        src.start();
+        ambientEngine.nodes = [src, lp, mg];
+      } else if (mode === "rain") {
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1150, ctx.currentTime);
+        bp.Q.setValueAtTime(0.65, ctx.currentTime);
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(2600, ctx.currentTime);
+        src.connect(bp);
+        bp.connect(lp);
+        lp.connect(mg);
+        src.start();
+        ambientEngine.nodes = [src, bp, lp, mg];
+      } else if (mode === "binaural") {
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(240, ctx.currentTime);
+        const bedGain = ctx.createGain();
+        bedGain.gain.setValueAtTime(0.45, ctx.currentTime);
+        src.connect(lp);
+        lp.connect(bedGain);
+        bedGain.connect(mg);
+        src.start();
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        osc1.type = "sine";
+        osc2.type = "sine";
+        osc1.frequency.setValueAtTime(180, ctx.currentTime);
+        osc2.frequency.setValueAtTime(194, ctx.currentTime);
+        oscGain.gain.setValueAtTime(0.18, ctx.currentTime);
+        osc1.connect(oscGain);
+        osc2.connect(oscGain);
+        oscGain.connect(mg);
+        osc1.start();
+        osc2.start();
+        ambientEngine.nodes = [src, lp, bedGain, osc1, osc2, oscGain, mg];
+      }
+    } catch {}
+  }
+
+  function setAmbientMode(mode) {
+    state.ambient.mode = mode;
+    saveAmbientPrefs();
+    updateAmbientUI();
+    if (mode === "off") stopAmbient(0.2);
+    else startAmbient(mode);
+  }
+
   function renderPomoUI() {
     const p = state.pomo;
     const mini = document.getElementById("pomo-mini");
@@ -2188,19 +2513,21 @@
     const isBreak = p.mode === "break";
     const isPaused = p.phase === "paused";
     const isIdle = p.phase === "idle";
-    const timeStr = formatPomoTime(p.secondsLeft);
+    const isOvertime = p.overtimeSeconds > 0;
+    const timeStr = isOvertime ? `+${formatPomoTime(p.overtimeSeconds)}` : formatPomoTime(p.secondsLeft);
     const total = Math.max(1, p.sessionTotalSeconds);
-    const pct = Math.max(0, Math.min(100, ((total - p.secondsLeft) / total) * 100));
+    const pct = isOvertime ? 100 : Math.max(0, Math.min(100, ((total - p.secondsLeft) / total) * 100));
     const taskInfo = resolvePomoTaskInfo(p.taskKey);
     const taskSuffix = taskInfo ? ` · ${taskInfo.label}` : "";
-    const prefix = isPaused ? "Paused" : isBreak ? "Break" : "Focus";
+    const prefix = isOvertime ? "Flow" : isPaused ? "Paused" : isBreak ? "Break" : "Focus";
     const badgeText = isBreak ? prefix : `${prefix} · ${p.subject}${taskSuffix}`;
-    const startLabel = p.phase === "running" ? "Pause" : p.phase === "paused" ? "Resume" : "Start";
+    const startLabel = isOvertime ? "Finish" : p.phase === "running" ? "Pause" : p.phase === "paused" ? "Resume" : "Start";
     const logTitle = isIdle ? "Log full focus duration" : "Log elapsed minutes & reset";
 
     if (mini) {
       mini.classList.toggle("is-break", isBreak);
       mini.classList.toggle("is-paused", isPaused);
+      mini.classList.toggle("is-overtime", isOvertime);
     }
     document.querySelectorAll(".pomo-mode-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.pomoMode === p.mode);
@@ -2282,6 +2609,18 @@
         btn.disabled = !isIdle;
       });
     }
+
+    const dotsEl = document.getElementById("pomo-cycle-dots");
+    if (dotsEl) {
+      const filled = (p.sprintsCompleted || 0) % 4;
+      dotsEl.innerHTML = [0, 1, 2, 3]
+        .map((i) => `<span class="pomo-cycle-dot ${i < filled ? "filled" : ""}"></span>`)
+        .join("");
+    }
+    document.getElementById("pomo-autocycle-btn")?.classList.toggle("active", Boolean(p.autoCycle));
+    document.getElementById("pomo-flow-btn")?.classList.toggle("active", Boolean(p.flowMode));
+    const lbBtn = document.getElementById("pomo-longbreak-btn");
+    if (lbBtn) lbBtn.textContent = `LB: ${p.longBreakMinutes}m`;
 
     const showDoneBtn = Boolean(taskInfo && taskInfo.completable);
     for (const id of ["pomo-task-done-btn", "goals-pomo-task-done-btn"]) {
@@ -2620,13 +2959,41 @@
       clearInterval(state.pomo.timerId);
       state.pomo.timerId = null;
     }
+    const wasMode = state.pomo.mode;
+    const completedMin = state.pomo.minutes;
     state.pomo.phase = "idle";
     state.pomo.endTimestamp = null;
-    playSound(state.pomo.mode === "focus" ? "timer-complete" : "break-complete");
-    if (state.pomo.mode === "focus") {
-      await logFocusSession(state.pomo.minutes, inferFocusModeTag(state.pomo.minutes));
+    state.pomo.overtimeSeconds = 0;
+    state.pomo.overtimeChimed = false;
+    playSound(wasMode === "focus" ? "timer-complete" : "break-complete");
+    if (wasMode === "focus") {
+      state.pomo.sprintsCompleted = (state.pomo.sprintsCompleted || 0) + 1;
+      savePomoPrefs();
+      await logFocusSession(completedMin, inferFocusModeTag(completedMin));
+      if (state.pomo.autoCycle) {
+        const isLong = state.pomo.sprintsCompleted % 4 === 0;
+        const nextBreakMin = isLong ? state.pomo.longBreakMinutes : state.pomo.breakMinutes;
+        state.pomo.mode = "break";
+        state.pomo.minutes = nextBreakMin;
+        state.pomo.sessionTotalSeconds = nextBreakMin * 60;
+        state.pomo.secondsLeft = state.pomo.sessionTotalSeconds;
+        if (state.ambient.mode !== "off") stopAmbient(0.3);
+        startPomo();
+        toast(isLong ? `Long break started (${nextBreakMin}m)` : `Break started (${nextBreakMin}m)`);
+        return;
+      }
     } else {
       toast("Break finished — ready for next sprint!");
+      if (state.pomo.autoCycle) {
+        state.pomo.mode = "focus";
+        state.pomo.minutes = state.pomo.focusMinutes;
+        state.pomo.sessionTotalSeconds = state.pomo.minutes * 60;
+        state.pomo.secondsLeft = state.pomo.sessionTotalSeconds;
+        if (state.ambient.mode !== "off") startAmbient(state.ambient.mode);
+        startPomo();
+        toast(`Next focus sprint started (${state.pomo.minutes}m)`);
+        return;
+      }
     }
     state.pomo.sessionTotalSeconds = state.pomo.minutes * 60;
     state.pomo.secondsLeft = state.pomo.sessionTotalSeconds;
@@ -2635,16 +3002,28 @@
   }
 
   function tickPomo() {
-    if (state.pomo.phase !== "running" || !state.pomo.endTimestamp) return;
-    const remaining = Math.max(0, Math.ceil((state.pomo.endTimestamp - Date.now()) / 1000));
-    if (remaining <= 0) {
-      state.pomo.secondsLeft = 0;
+    const p = state.pomo;
+    if (p.phase !== "running" || !p.endTimestamp) return;
+    const diffSec = Math.ceil((p.endTimestamp - Date.now()) / 1000);
+    if (diffSec <= 0) {
+      if (p.mode === "focus" && p.flowMode) {
+        p.secondsLeft = 0;
+        p.overtimeSeconds = Math.max(1, Math.floor((Date.now() - p.endTimestamp) / 1000));
+        if (!p.overtimeChimed) {
+          p.overtimeChimed = true;
+          playSound("timer-complete");
+          toast("Target reached — Overtime Flow active");
+        }
+        renderPomoUI();
+        return;
+      }
+      p.secondsLeft = 0;
       renderPomoUI();
       void completePomoSession();
       return;
     }
-    if (remaining !== state.pomo.secondsLeft) {
-      state.pomo.secondsLeft = remaining;
+    if (diffSec !== p.secondsLeft) {
+      p.secondsLeft = diffSec;
       renderPomoUI();
     }
   }
@@ -2680,6 +3059,25 @@
   }
 
   function togglePomo() {
+    if (state.pomo.overtimeSeconds > 0) {
+      const totalMin = Math.max(1, Math.round((state.pomo.sessionTotalSeconds + state.pomo.overtimeSeconds) / 60));
+      if (state.pomo.timerId) {
+        clearInterval(state.pomo.timerId);
+        state.pomo.timerId = null;
+      }
+      state.pomo.phase = "idle";
+      state.pomo.endTimestamp = null;
+      state.pomo.overtimeSeconds = 0;
+      state.pomo.overtimeChimed = false;
+      state.pomo.sprintsCompleted = (state.pomo.sprintsCompleted || 0) + 1;
+      savePomoPrefs();
+      playSound("confirm");
+      void logFocusSession(totalMin, "flow");
+      state.pomo.sessionTotalSeconds = state.pomo.minutes * 60;
+      state.pomo.secondsLeft = state.pomo.sessionTotalSeconds;
+      renderPomoUI();
+      return;
+    }
     if (state.pomo.phase === "running") pausePomo();
     else startPomo();
   }
@@ -3549,6 +3947,87 @@
         return;
       }
 
+      const estBtn = e.target.closest("[data-task-est]");
+      if (estBtn) {
+        const id = Number(estBtn.dataset.taskEst);
+        const t = (state.data.tasks || []).find((x) => x.id === id);
+        if (!t) return;
+        const cycle = [0, 15, 30, 45, 60];
+        const idx = cycle.indexOf(Number(t.est_minutes) || 0);
+        const nextEst = cycle[(idx + 1) % cycle.length];
+        t.est_minutes = nextEst;
+        playSound("tick");
+        renderOverview();
+        if (IS_SNAPSHOT) {
+          saveSnapshotOverrides((ov) => { ov.tasks = state.data.tasks; });
+        } else {
+          void apiFetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ est_minutes: nextEst }) });
+        }
+        return;
+      }
+
+      const slotBtn = e.target.closest("[data-task-slot]");
+      if (slotBtn) {
+        const id = Number(slotBtn.dataset.taskSlot);
+        const t = (state.data.tasks || []).find((x) => x.id === id);
+        if (!t) return;
+        const val = window.prompt("Timeblock on Today's timeline (HH:MM, 24h) — leave blank to clear:", t.scheduled_start || "09:00");
+        if (val === null) return;
+        const cleaned = val.trim();
+        if (cleaned && !/^\d{2}:\d{2}$/.test(cleaned)) {
+          toast("Use HH:MM format (e.g. 14:30)");
+          return;
+        }
+        t.scheduled_start = cleaned;
+        playSound("confirm");
+        renderOverview();
+        if (IS_SNAPSHOT) {
+          saveSnapshotOverrides((ov) => { ov.tasks = state.data.tasks; });
+        } else {
+          void apiFetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ scheduled_start: cleaned }) });
+        }
+        return;
+      }
+
+      const tlTask = e.target.closest("[data-pomo-focus-task]");
+      if (tlTask) {
+        selectPomoTask(tlTask.dataset.pomoFocusTask);
+        switchView("focus");
+        return;
+      }
+
+      const habitToggle = e.target.closest("[data-habit-toggle]");
+      if (habitToggle) {
+        const hid = Number(habitToggle.dataset.habitToggle);
+        const h = (state.data.habits || []).find((x) => x.id === hid);
+        if (!h) return;
+        h.completed_today = !h.completed_today;
+        h.streak_days = h.completed_today ? (h.streak_days || 0) + 1 : Math.max(0, (h.streak_days || 1) - 1);
+        playSound(h.completed_today ? "task-done" : "task-undo");
+        renderHabits();
+        if (!IS_SNAPSHOT) {
+          void apiFetch(`/api/habits/${hid}/toggle`, { method: "POST" }).then((updated) => {
+            if (updated && state.data?.habits) {
+              state.data.habits = state.data.habits.map((x) => (x.id === hid ? updated : x));
+              renderHabits();
+            }
+          });
+        }
+        return;
+      }
+
+      const habitDel = e.target.closest("[data-habit-del]");
+      if (habitDel) {
+        const hid = Number(habitDel.dataset.habitDel);
+        state.data.habits = (state.data.habits || []).filter((x) => x.id !== hid);
+        playSound("delete");
+        renderHabits();
+        if (!IS_SNAPSHOT) {
+          void apiFetch(`/api/habits/${hid}`, { method: "DELETE" });
+        }
+        return;
+      }
+
       const taskDel = e.target.closest(".task-del");
       if (taskDel) {
         const row = taskDel.closest("[data-task-id]");
@@ -3795,6 +4274,84 @@
         pomoMinInput.blur();
       }
     });
+    loadAmbientPrefs();
+    document.getElementById("pomo-autocycle-btn")?.addEventListener("click", () => {
+      state.pomo.autoCycle = !state.pomo.autoCycle;
+      savePomoPrefs();
+      playSound("tick");
+      renderPomoUI();
+      toast(state.pomo.autoCycle ? "Auto-Cycle enabled" : "Auto-Cycle off");
+    });
+    document.getElementById("pomo-flow-btn")?.addEventListener("click", () => {
+      state.pomo.flowMode = !state.pomo.flowMode;
+      savePomoPrefs();
+      playSound("tick");
+      renderPomoUI();
+      toast(state.pomo.flowMode ? "Overtime Flow enabled" : "Overtime Flow off");
+    });
+    document.getElementById("pomo-longbreak-btn")?.addEventListener("click", () => {
+      const opts = [15, 20, 30];
+      const idx = opts.indexOf(state.pomo.longBreakMinutes);
+      state.pomo.longBreakMinutes = opts[(idx + 1) % opts.length];
+      savePomoPrefs();
+      playSound("tick");
+      renderPomoUI();
+    });
+    document.querySelectorAll(".pomo-ambient-btn[data-ambient]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setAmbientMode(btn.dataset.ambient);
+      });
+    });
+    document.getElementById("ambient-volume")?.addEventListener("input", (e) => {
+      state.ambient.volume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
+      saveAmbientPrefs();
+      if (ambientEngine.masterGain && soundEngine.ctx) {
+        ambientEngine.masterGain.gain.setTargetAtTime(Math.max(0.0001, state.ambient.volume * 0.22), soundEngine.ctx.currentTime, 0.05);
+      }
+    });
+    document.getElementById("btn-add-habit")?.addEventListener("click", async () => {
+      if (IS_SNAPSHOT) return toast("Adding habits requires the local server");
+      const name = window.prompt("New daily habit (e.g., Anki, Gym, Review):");
+      if (!name || !name.trim()) return;
+      const icon = window.prompt("Optional emoji icon:", "✓") || "✓";
+      const created = await apiFetch("/api/habits", {
+        method: "POST",
+        body: JSON.stringify({ name: name.trim(), icon: icon.trim() || "✓" }),
+      });
+      state.data.habits = [...(state.data.habits || []), created];
+      playSound("confirm");
+      renderHabits();
+    });
+    document.getElementById("btn-daily-ritual")?.addEventListener("click", () => openRitualModal());
+    document.querySelectorAll(".ritual-tab[data-ritual-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => openRitualModal(btn.dataset.ritualTab));
+    });
+    document.querySelectorAll(".ritual-target-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.ritualTargetMin = Number(btn.dataset.targetMin) || 120;
+        document.querySelectorAll(".ritual-target-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+    document.getElementById("ritual-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const kind = state.ritualTab === "evening" ? "evening" : "morning";
+      const intention = document.getElementById("ritual-intention-input")?.value.trim() || "";
+      const winNote = document.getElementById("ritual-win-input")?.value.trim() || "";
+      if (IS_SNAPSHOT) {
+        state.data.rituals = state.data.rituals || {};
+        state.data.rituals[kind] = { kind, intention, study_target_min: state.ritualTargetMin, win_note: winNote };
+      } else {
+        state.data.rituals = await apiFetch("/api/rituals", {
+          method: "POST",
+          body: JSON.stringify({ kind, intention, study_target_min: state.ritualTargetMin, win_note: winNote }),
+        });
+      }
+      document.getElementById("ritual-modal")?.classList.add("hidden");
+      playSound("confirm");
+      renderRitualUI();
+      toast(kind === "morning" ? "Morning plan saved" : "Evening shutdown logged");
+    });
+
     document.getElementById("topbar-pomo-pill")?.addEventListener("click", () => {
       switchView("focus");
     });
@@ -3882,6 +4439,11 @@
         if (e.key === "r") {
           e.preventDefault();
           void refreshDashboardData();
+          return;
+        }
+        if (e.key === "d") {
+          e.preventDefault();
+          openRitualModal();
         }
       }
     });

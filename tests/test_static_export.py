@@ -82,6 +82,13 @@ def test_export_snapshot_is_self_contained_and_escaped(tmp_path: pathlib.Path) -
     assert "goals-pomo-dec" in html
     assert "goals-pomo-inc" in html
     assert "pomo-break-presets" in html
+    assert "habit-strip" in html
+    assert "workload-meter" in html
+    assert "pomo-autocycle-btn" in html
+    assert "pomo-flow-btn" in html
+    assert "ambient-volume" in html
+    assert "focus-subject-mix" in html
+    assert "ritual-modal" in html
     assert "kpi-next-milestone-value" in html
     assert "data-countdown-target" in html
     assert "updateCountdowns" in html

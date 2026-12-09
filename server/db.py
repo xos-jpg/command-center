@@ -115,6 +115,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     source_url TEXT DEFAULT '',
     due_date TEXT DEFAULT '',
     priority TEXT NOT NULL DEFAULT 'medium',
+    est_minutes INTEGER NOT NULL DEFAULT 0,
+    scheduled_start TEXT NOT NULL DEFAULT '',
     completed INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     completed_at TEXT
@@ -160,6 +162,32 @@ CREATE TABLE IF NOT EXISTS goal_tasks (
     completed_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS habits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '✓',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS habit_logs (
+    habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY (habit_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS daily_rituals (
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    intention TEXT NOT NULL DEFAULT '',
+    study_target_min INTEGER NOT NULL DEFAULT 120,
+    win_note TEXT NOT NULL DEFAULT '',
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY (day, kind)
+);
+
 CREATE INDEX IF NOT EXISTS idx_emails_score ON emails(priority_score DESC, received_ts DESC);
 CREATE INDEX IF NOT EXISTS idx_events_start ON calendar_events(start_ts ASC);
 CREATE INDEX IF NOT EXISTS idx_drive_mod ON drive_files(is_new DESC, modified_ts DESC);
@@ -193,6 +221,19 @@ class Database:
                 conn.execute("ALTER TABLE item_triage ADD COLUMN irrelevant INTEGER NOT NULL DEFAULT 0")
             if "hidden" not in cols:
                 conn.execute("ALTER TABLE item_triage ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+            task_cols = {r["name"] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()}
+            if "est_minutes" not in task_cols:
+                conn.execute("ALTER TABLE tasks ADD COLUMN est_minutes INTEGER NOT NULL DEFAULT 0")
+            if "scheduled_start" not in task_cols:
+                conn.execute("ALTER TABLE tasks ADD COLUMN scheduled_start TEXT NOT NULL DEFAULT ''")
+            habit_count = conn.execute("SELECT COUNT(*) FROM habits").fetchone()[0]
+            if habit_count == 0:
+                now_iso = now_manila_iso()
+                defaults = [("Anki", "🧠", 0), ("Pre-Read", "📖", 1), ("Hydrate", "💧", 2), ("Sleep 7h", "😴", 3)]
+                conn.executemany(
+                    "INSERT INTO habits (name, icon, sort_order, archived, created_at) VALUES (?, ?, ?, 0, ?)",
+                    [(n, ic, idx, now_iso) for n, ic, idx in defaults],
+                )
 
     def start_sync_run(self) -> int:
         with self.connect() as conn:
@@ -513,17 +554,21 @@ class Database:
         source_url: str = "",
         due_date: str = "",
         priority: str = "medium",
+        est_minutes: int = 0,
+        scheduled_start: str = "",
     ) -> dict[str, Any]:
         created = now_manila_iso()
+        est = max(0, min(480, int(est_minutes or 0)))
+        slot = str(scheduled_start or "").strip()[:5]
         with self.connect() as conn:
             cur = conn.execute(
                 """
                 INSERT INTO tasks (
                     title, subject_tag, source_type, source_id, source_url,
-                    due_date, priority, completed, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    due_date, priority, est_minutes, scheduled_start, completed, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """,
-                (title, subject_tag, source_type, source_id, source_url, due_date, priority, created),
+                (title, subject_tag, source_type, source_id, source_url, due_date, priority, est, slot, created),
             )
             row = conn.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone()
             return dict(row)
@@ -542,6 +587,10 @@ class Database:
                 curr["priority"] = str(fields["priority"])
             if "due_date" in fields and fields["due_date"] is not None:
                 curr["due_date"] = str(fields["due_date"])
+            if "est_minutes" in fields and fields["est_minutes"] is not None:
+                curr["est_minutes"] = max(0, min(480, int(fields["est_minutes"])))
+            if "scheduled_start" in fields and fields["scheduled_start"] is not None:
+                curr["scheduled_start"] = str(fields["scheduled_start"]).strip()[:5]
             if "completed" in fields and fields["completed"] is not None:
                 completed = 1 if fields["completed"] else 0
                 curr["completed"] = completed
@@ -549,7 +598,7 @@ class Database:
             conn.execute(
                 """
                 UPDATE tasks
-                SET title = ?, subject_tag = ?, priority = ?, due_date = ?, completed = ?, completed_at = ?
+                SET title = ?, subject_tag = ?, priority = ?, due_date = ?, est_minutes = ?, scheduled_start = ?, completed = ?, completed_at = ?
                 WHERE id = ?
                 """,
                 (
@@ -557,6 +606,8 @@ class Database:
                     curr["subject_tag"],
                     curr["priority"],
                     curr["due_date"],
+                    curr.get("est_minutes", 0),
+                    curr.get("scheduled_start", ""),
                     curr["completed"],
                     curr["completed_at"],
                     task_id,
@@ -681,6 +732,54 @@ class Database:
             heatmap.append({"date": d_iso, "minutes": mins, "sessions": sess_cnt, "level": level})
             hm_cursor += timedelta(days=1)
 
+        cutoff_30 = (today - timedelta(days=30)).isoformat()
+        with self.connect() as conn:
+            recent_rows = conn.execute(
+                "SELECT subject_tag, duration_min, completed_at FROM focus_sessions WHERE substr(completed_at, 1, 10) >= ?",
+                (cutoff_30,),
+            ).fetchall()
+
+        subj_mins: dict[str, int] = {}
+        subj_cnts: dict[str, int] = {}
+        hourly_buckets = [0] * 24
+        for r in recent_rows:
+            stag = str(r["subject_tag"] or "General")
+            dmin = int(r["duration_min"] or 0)
+            subj_mins[stag] = subj_mins.get(stag, 0) + dmin
+            subj_cnts[stag] = subj_cnts.get(stag, 0) + 1
+            try:
+                dt = datetime.fromisoformat(str(r["completed_at"])).astimezone(MANILA_TZ)
+                hourly_buckets[dt.hour] += dmin
+            except Exception:
+                pass
+
+        total_30_min = sum(subj_mins.values())
+        subject_mix = [
+            {
+                "subject_tag": k,
+                "minutes": v,
+                "sessions": subj_cnts[k],
+                "pct": round((v / total_30_min) * 100) if total_30_min > 0 else 0,
+            }
+            for k, v in sorted(subj_mins.items(), key=lambda kv: kv[1], reverse=True)[:7]
+        ]
+
+        best_h = max(range(24), key=lambda h: hourly_buckets[h])
+        best_min = hourly_buckets[best_h]
+        if best_min > 0:
+            def _fmt_hr(h: int) -> str:
+                h12 = h % 12 or 12
+                ampm = "AM" if h < 12 else "PM"
+                return f"{h12} {ampm}"
+
+            peak_hour: dict[str, Any] | None = {
+                "hour": best_h,
+                "label": f"{_fmt_hr(best_h)} – {_fmt_hr((best_h + 1) % 24)}",
+                "minutes": best_min,
+            }
+        else:
+            peak_hour = None
+
         return {
             "today_minutes": today_minutes,
             "streak_days": streak,
@@ -689,7 +788,110 @@ class Database:
             "heatmap_total_minutes": sum(cell["minutes"] for cell in heatmap),
             "heatmap_active_days": sum(1 for cell in heatmap if cell["minutes"] > 0),
             "sessions": sessions,
+            "subject_mix": subject_mix,
+            "hourly_buckets": hourly_buckets,
+            "peak_hour": peak_hour,
         }
+
+    def list_habits(self) -> list[dict[str, Any]]:
+        today = datetime.now(MANILA_TZ).date()
+        today_str = today.isoformat()
+        with self.connect() as conn:
+            habits = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM habits WHERE archived = 0 ORDER BY sort_order ASC, id ASC"
+                ).fetchall()
+            ]
+            logs = conn.execute("SELECT habit_id, day FROM habit_logs").fetchall()
+        days_by_habit: dict[int, set[str]] = {}
+        for r in logs:
+            days_by_habit.setdefault(int(r["habit_id"]), set()).add(str(r["day"]))
+        for h in habits:
+            hid = int(h["id"])
+            h_days = days_by_habit.get(hid, set())
+            h["completed_today"] = today_str in h_days
+            streak = 0
+            cursor = today if h["completed_today"] else (today - timedelta(days=1))
+            while cursor.isoformat() in h_days:
+                streak += 1
+                cursor = cursor - timedelta(days=1)
+            h["streak_days"] = streak
+        return habits
+
+    def create_habit(self, name: str, icon: str = "✓") -> dict[str, Any]:
+        now_iso = now_manila_iso()
+        with self.connect() as conn:
+            max_order = conn.execute("SELECT COALESCE(MAX(sort_order), -1) FROM habits").fetchone()[0]
+            cur = conn.execute(
+                "INSERT INTO habits (name, icon, sort_order, archived, created_at) VALUES (?, ?, ?, 0, ?)",
+                (name.strip(), (icon or "✓").strip()[:4], int(max_order) + 1, now_iso),
+            )
+            hid = int(cur.lastrowid)
+        return next(h for h in self.list_habits() if h["id"] == hid)
+
+    def delete_habit(self, habit_id: int) -> bool:
+        with self.connect() as conn:
+            cur = conn.execute("DELETE FROM habits WHERE id = ?", (habit_id,))
+            return cur.rowcount > 0
+
+    def toggle_habit_today(self, habit_id: int, day: str | None = None) -> dict[str, Any] | None:
+        today_str = day or datetime.now(MANILA_TZ).date().isoformat()
+        with self.connect() as conn:
+            exists = conn.execute("SELECT 1 FROM habits WHERE id = ? AND archived = 0", (habit_id,)).fetchone()
+            if not exists:
+                return None
+            logged = conn.execute(
+                "SELECT 1 FROM habit_logs WHERE habit_id = ? AND day = ?",
+                (habit_id, today_str),
+            ).fetchone()
+            if logged:
+                conn.execute("DELETE FROM habit_logs WHERE habit_id = ? AND day = ?", (habit_id, today_str))
+            else:
+                conn.execute(
+                    "INSERT INTO habit_logs (habit_id, day, completed_at) VALUES (?, ?, ?)",
+                    (habit_id, today_str, now_manila_iso()),
+                )
+        return next((h for h in self.list_habits() if h["id"] == habit_id), None)
+
+    def get_today_rituals(self) -> dict[str, Any]:
+        today_str = datetime.now(MANILA_TZ).date().isoformat()
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM daily_rituals WHERE day = ?",
+                (today_str,),
+            ).fetchall()
+        by_kind = {str(r["kind"]): dict(r) for r in rows}
+        return {
+            "date": today_str,
+            "morning": by_kind.get("morning"),
+            "evening": by_kind.get("evening"),
+        }
+
+    def save_ritual(
+        self,
+        kind: str,
+        intention: str = "",
+        study_target_min: int = 120,
+        win_note: str = "",
+    ) -> dict[str, Any]:
+        today_str = datetime.now(MANILA_TZ).date().isoformat()
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO daily_rituals (day, kind, intention, study_target_min, win_note, completed_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    today_str,
+                    kind,
+                    intention.strip()[:300],
+                    max(15, min(720, int(study_target_min or 120))),
+                    win_note.strip()[:500],
+                    now_manila_iso(),
+                ),
+            )
+        return self.get_today_rituals()
 
     def get_artifact(self, artifact_id: str) -> dict[str, Any] | None:
         with self.connect() as conn:
@@ -763,6 +965,8 @@ class Database:
             "studio_artifacts": studio,
             "tasks": self.list_tasks(),
             "goals": self.list_goals(),
+            "habits": self.list_habits(),
+            "rituals": self.get_today_rituals(),
             "custom_deadlines": self.list_deadlines(),
             "focus": self.get_focus_stats(),
             "last_sync": self.get_latest_sync(),
