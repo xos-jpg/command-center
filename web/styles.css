@@ -2766,3 +2766,116 @@ html.is-desktop-shell #view-library .view-toolbar {
 @media (max-width: 760px) {
   .goals-pomo-bar { grid-template-columns: 1fr; }
 }
+
+/* Pass A & B: Utility Classes, Compact Dock, Native Popovers, Skeletons & 12px Floor */
+.min-w-0 { min-width: 0; }
+.truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.ml-auto { margin-left: auto; }
+.title-sm { font-size: 13px; }
+
+.sidebar-segmented {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.sidebar-segmented .seg-btn { text-align: center; padding: 0 4px; }
+
+.pomo-dock-compact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.pomo-compact-time {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pomo-compact-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.pomo-dock-body.collapsed {
+  display: none;
+}
+.pomo-dock-body {
+  margin-top: var(--space-3);
+}
+
+.habit-inline-form {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.habit-inline-form input {
+  width: 140px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.slot-popover {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+.slot-popover input[type="time"] {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.skeleton-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+}
+.skeleton-line {
+  height: 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.skeleton-line.w-70 { width: 70%; }
+.skeleton-line.w-65 { width: 65%; }
+.skeleton-line.w-60 { width: 60%; }
+.skeleton-line.w-55 { width: 55%; }
+.skeleton-line.w-50 { width: 50%; }
+.skeleton-line.w-40 { width: 40%; }
+.skeleton-line.w-35 { width: 35%; }
+
+/* 12px Readable Floor for Secondary UI Labels */
+.sync-meta,
+.kpi-label,
+.panel-sub,
+.task-est-btn,
+.task-slot-btn,
+.pomo-ambient-label,
+.goals-pomo-field-label,
+.goals-pomo-cycle-label {
+  font-size: 12px;
+}

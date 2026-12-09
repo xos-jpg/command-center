@@ -89,6 +89,9 @@ def test_export_snapshot_is_self_contained_and_escaped(tmp_path: pathlib.Path) -
     assert "ambient-volume" in html
     assert "focus-subject-mix" in html
     assert "ritual-modal" in html
+    assert "habit-inline-form" in html
+    assert "slot-popover" in html
+    assert "pomo-dock-compact" in html
     assert "kpi-next-milestone-value" in html
     assert "data-countdown-target" in html
     assert "updateCountdowns" in html

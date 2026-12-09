@@ -109,6 +109,7 @@
     ambient: { mode: "off", volume: 0.35 },
     ritualTab: "morning",
     ritualTargetMin: 120,
+    slotTargetTaskId: null,
     pomo: {
       mode: "focus",
       focusMinutes: 25,
@@ -939,8 +940,8 @@
             const cd = formatCountdown(c.target_iso);
             return `
               <div class="countdown-row">
-                <div style="min-width:0">
-                  <div class="item-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(c.title)}</div>
+                <div class="min-w-0">
+                  <div class="item-title truncate">${escapeHtml(c.title)}</div>
                   <div class="item-sender">${subjectChipHtml(c.subject_tag)} ${c.location ? "· " + escapeHtml(c.location) : ""}</div>
                 </div>
                 <span class="countdown-badge ${cd.soon ? "soon" : ""}" data-countdown-target="${escapeHtml(c.target_iso)}">${escapeHtml(cd.text)}</span>
@@ -990,8 +991,8 @@
         html: `
           <div class="timeline-row ${ev.event_type === "exam" ? "exam" : ""} ${ev.start_iso.slice(0, 10) === todayStr ? "today" : ""}">
             <div class="timeline-when">${escapeHtml(formatEventWhen(ev))}</div>
-            <div style="min-width:0">
-              <div class="item-title" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(ev.title)}</div>
+            <div class="min-w-0">
+              <div class="item-title title-sm truncate">${escapeHtml(ev.title)}</div>
               <div class="item-sender">${subjectChipHtml(ev.subject_tag)} ${ev.location ? "· " + escapeHtml(ev.location) : ""}</div>
             </div>
           </div>`,
@@ -1001,8 +1002,8 @@
         html: `
           <div class="timeline-row today is-task" data-pomo-focus-task="task:${t.id}" title="Click to focus on this task">
             <div class="timeline-when mono">Today ${escapeHtml(t.scheduled_start)}</div>
-            <div style="min-width:0">
-              <div class="item-title" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(t.title)}</div>
+            <div class="min-w-0">
+              <div class="item-title title-sm truncate">${escapeHtml(t.title)}</div>
               <div class="item-sender">${subjectChipHtml(t.subject_tag)} · Task · ${Number(t.est_minutes) || 30}m</div>
             </div>
           </div>`,
@@ -1028,13 +1029,13 @@
               <span class="task-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
               ${subjectChipHtml(t.subject_tag)}
               <button type="button" class="act-btn task-est-btn mono" data-task-est="${t.id}" title="Cycle estimated minutes">${t.est_minutes ? `${t.est_minutes}m` : "+m"}</button>
-              <button type="button" class="act-btn task-slot-btn mono" data-task-slot="${t.id}" title="Timeblock on Today's timeline">${t.scheduled_start ? escapeHtml(t.scheduled_start) : "◷"}</button>
-              ${t.source_url ? `<a class="act-btn" href="${safeUrl(t.source_url)}" target="_blank" rel="noopener">↗</a>` : ""}
+              <button type="button" class="act-btn task-slot-btn mono" data-task-slot="${t.id}" title="Timeblock on Today's timeline">${t.scheduled_start ? escapeHtml(t.scheduled_start) : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`}</button>
+              ${t.source_url ? `<a class="act-btn" href="${safeUrl(t.source_url)}" target="_blank" rel="noopener" title="Open source" aria-label="Open source"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>` : ""}
               <button class="act-btn task-del" title="Delete task" aria-label="Delete task"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>`
           )
           .join("")
-      : `<div class="empty-state">No tasks yet. Promote an email or add one above.</div>`;
+      : `<div class="empty-state">No tasks yet. <button type="button" class="link-btn" id="empty-add-task-btn">Add a task</button></div>`;
 
     renderHabits();
     renderRitualUI();
@@ -2587,6 +2588,15 @@
       const f = state.data.focus;
       gSub.textContent = `${f.today_minutes || 0}m focused today · ${f.streak_days || 0}d streak`;
     }
+    const cTime = document.getElementById("pomo-compact-time");
+    const cLabel = document.getElementById("pomo-compact-label");
+    const cStart = document.getElementById("pomo-compact-start-btn");
+    if (cTime) cTime.textContent = timeStr;
+    if (cLabel) {
+      cLabel.textContent = badgeText;
+      cLabel.title = badgeText;
+    }
+    if (cStart) cStart.textContent = startLabel;
     const presets = isBreak ? BREAK_PRESETS : FOCUS_PRESETS;
     const activeMin = isBreak ? p.breakMinutes : p.focusMinutes;
     document.querySelectorAll(".goals-pomo-preset").forEach((btn, idx) => {
@@ -3977,22 +3987,21 @@
       if (slotBtn) {
         const id = Number(slotBtn.dataset.taskSlot);
         const t = (state.data.tasks || []).find((x) => x.id === id);
-        if (!t) return;
-        const val = window.prompt("Timeblock on Today's timeline (HH:MM, 24h) — leave blank to clear:", t.scheduled_start || "09:00");
-        if (val === null) return;
-        const cleaned = val.trim();
-        if (cleaned && !/^\d{2}:\d{2}$/.test(cleaned)) {
-          toast("Use HH:MM format (e.g. 14:30)");
-          return;
-        }
-        t.scheduled_start = cleaned;
-        playSound("confirm");
-        renderOverview();
-        if (IS_SNAPSHOT) {
-          saveSnapshotOverrides((ov) => { ov.tasks = state.data.tasks; });
-        } else {
-          void apiFetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ scheduled_start: cleaned }) });
-        }
+        const pop = document.getElementById("slot-popover");
+        const inp = document.getElementById("slot-popover-input");
+        if (!t || !pop || !inp) return;
+        state.slotTargetTaskId = id;
+        inp.value = t.scheduled_start || "09:00";
+        const rect = slotBtn.getBoundingClientRect();
+        pop.style.top = `${Math.min(window.innerHeight - 60, rect.bottom + 6)}px`;
+        pop.style.left = `${Math.max(12, Math.min(window.innerWidth - 230, rect.left - 80))}px`;
+        pop.classList.remove("hidden");
+        inp.focus();
+        return;
+      }
+
+      if (e.target.id === "empty-add-task-btn") {
+        document.getElementById("btn-new-task")?.click();
         return;
       }
 
@@ -4316,18 +4325,71 @@
         ambientEngine.masterGain.gain.setTargetAtTime(Math.max(0.0001, state.ambient.volume * 0.22), soundEngine.ctx.currentTime, 0.05);
       }
     });
-    document.getElementById("btn-add-habit")?.addEventListener("click", async () => {
+    document.getElementById("btn-add-habit")?.addEventListener("click", () => {
       if (IS_SNAPSHOT) return toast("Adding habits requires the local server");
-      const name = window.prompt("New daily habit (e.g., Anki, Gym, Review):");
-      if (!name || !name.trim()) return;
-      const icon = window.prompt("Optional emoji icon:", "✓") || "✓";
+      const form = document.getElementById("habit-inline-form");
+      const inp = document.getElementById("habit-inline-name");
+      if (!form || !inp) return;
+      form.classList.toggle("hidden");
+      if (!form.classList.contains("hidden")) {
+        inp.value = "";
+        inp.focus();
+      }
+    });
+    document.getElementById("habit-inline-cancel")?.addEventListener("click", () => {
+      document.getElementById("habit-inline-form")?.classList.add("hidden");
+    });
+    document.getElementById("habit-inline-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const inp = document.getElementById("habit-inline-name");
+      const name = inp?.value.trim();
+      if (!name) return;
       const created = await apiFetch("/api/habits", {
         method: "POST",
-        body: JSON.stringify({ name: name.trim(), icon: icon.trim() || "✓" }),
+        body: JSON.stringify({ name, icon: "✓" }),
       });
       state.data.habits = [...(state.data.habits || []), created];
+      form.classList.add("hidden");
+      if (inp) inp.value = "";
       playSound("confirm");
       renderHabits();
+    });
+
+    const saveSlotPopover = (val) => {
+      const id = state.slotTargetTaskId;
+      const pop = document.getElementById("slot-popover");
+      pop?.classList.add("hidden");
+      if (!id) return;
+      const t = (state.data.tasks || []).find((x) => x.id === id);
+      if (!t) return;
+      t.scheduled_start = val;
+      playSound("confirm");
+      renderOverview();
+      if (IS_SNAPSHOT) {
+        saveSnapshotOverrides((ov) => { ov.tasks = state.data.tasks; });
+      } else {
+        void apiFetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ scheduled_start: val }) });
+      }
+    };
+    document.getElementById("slot-popover-save")?.addEventListener("click", () => {
+      const val = document.getElementById("slot-popover-input")?.value || "";
+      saveSlotPopover(val);
+    });
+    document.getElementById("slot-popover-clear")?.addEventListener("click", () => {
+      saveSlotPopover("");
+    });
+    document.getElementById("pomo-compact-start-btn")?.addEventListener("click", togglePomo);
+    document.getElementById("pomo-dock-toggle-btn")?.addEventListener("click", (e) => {
+      const body = document.getElementById("pomo-dock-body");
+      const btn = e.currentTarget;
+      if (!body) return;
+      const collapsed = body.classList.toggle("collapsed");
+      btn.setAttribute("aria-expanded", String(!collapsed));
+      btn.textContent = collapsed ? "Adjust ▾" : "Hide ▴";
+      if (!collapsed && state.pomo.phase === "idle") {
+        requestAnimationFrame(() => syncWheelsToMinutes(state.pomo.minutes, false));
+      }
     });
     document.getElementById("btn-daily-ritual")?.addEventListener("click", () => openRitualModal());
     document.querySelectorAll(".ritual-tab[data-ritual-tab]").forEach((btn) => {
@@ -4382,6 +4444,8 @@
         const am = document.getElementById("appearance-menu");
         if (am) am.classList.add("hidden");
         document.getElementById("appearance-picker-btn")?.setAttribute("aria-expanded", "false");
+        document.getElementById("slot-popover")?.classList.add("hidden");
+        document.getElementById("habit-inline-form")?.classList.add("hidden");
         const qm = document.getElementById("quick-add-menu");
         if (qm) qm.classList.add("hidden");
         document.getElementById("quick-add-btn")?.setAttribute("aria-expanded", "false");

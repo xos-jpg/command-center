@@ -82,35 +82,44 @@
 
       <nav class="nav-list" aria-label="Primary Navigation">
         <button class="nav-item active" data-view="overview">
-          <span class="nav-icon">◈</span>
+          <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
           <span>Morning Brief</span>
           <kbd class="nav-kbd">1</kbd>
         </button>
         <button class="nav-item" data-view="inbox">
-          <span class="nav-icon">✉</span>
+          <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg></span>
           <span>Inbox &amp; Classroom</span>
           <kbd class="nav-kbd">2</kbd>
           <span class="nav-badge" id="badge-urgent">0</span>
         </button>
         <button class="nav-item" data-view="schedule">
-          <span class="nav-icon">◷</span>
+          <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
           <span>Schedule &amp; Exams</span>
           <kbd class="nav-kbd">3</kbd>
           <span class="nav-badge subtle" id="badge-today">0</span>
         </button>
         <button class="nav-item" data-view="library">
-          <span class="nav-icon">▤</span>
+          <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
           <span>Study Library</span>
           <kbd class="nav-kbd">4</kbd>
           <span class="nav-badge accent" id="badge-drive-new">0</span>
         </button>
         <button class="nav-item" data-view="focus">
-          <span class="nav-icon">◎</span>
+          <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span>Focus &amp; Goals</span>
           <kbd class="nav-kbd">5</kbd>
           <span class="nav-badge subtle" id="badge-goals">0</span>
         </button>
       </nav>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">Account Scope</div>
+        <div class="segmented sidebar-segmented" role="group" aria-label="Account Filter">
+          <button class="seg-btn active" data-account="all">All</button>
+          <button class="seg-btn" data-account="lcup">LCUP</button>
+          <button class="seg-btn" data-account="personal">Personal</button>
+        </div>
+      </div>
 
       <div class="sidebar-section">
         <div class="sidebar-label">YL3 Quick Jump</div>
@@ -156,12 +165,6 @@
             <span class="pomo-pill-tag" id="topbar-pomo-tag">Focus</span>
           </button>
 
-          <div class="segmented" role="group" aria-label="Account Filter">
-            <button class="seg-btn active" data-account="all">All</button>
-            <button class="seg-btn" data-account="lcup">LCUP</button>
-            <button class="seg-btn" data-account="personal">Personal</button>
-          </div>
-
           <div class="topbar-actions">
             <button class="cmd-trigger" id="open-palette-btn" title="Universal Search (Ctrl+K)" aria-label="Universal Search (Ctrl+K)">
               <svg class="cmd-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -182,16 +185,16 @@
               </button>
               <div class="quick-add-menu hidden" id="quick-add-menu" role="menu">
                 <button type="button" class="quick-add-item" id="btn-new-task" role="menuitem">
-                  <span class="qa-icon">＋</span>
+                  <span class="qa-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
                   <span><strong>New Task</strong><small>Add to Today list</small></span>
                 </button>
                 <button type="button" class="quick-add-item" id="btn-new-deadline" role="menuitem">
-                  <span class="qa-icon">◷</span>
+                  <span class="qa-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>
                   <span><strong>New Deadline</strong><small>Add exam or milestone countdown</small></span>
                 </button>
                 <div class="quick-add-sep" role="separator"></div>
                 <button type="button" class="quick-add-item" id="btn-scan-studio" role="menuitem">
-                  <span class="qa-icon">↻</span>
+                  <span class="qa-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
                   <span><strong>Rescan Studio</strong><small>Refresh local lcup-med-studio PDFs</small></span>
                 </button>
               </div>
@@ -242,6 +245,11 @@
             <div class="ritual-intention-pill hidden" id="ritual-intention-pill"></div>
             <div class="habit-strip" id="habit-strip"></div>
             <button type="button" class="habit-add-btn" id="btn-add-habit" title="Add daily habit">+ Habit</button>
+            <form class="habit-inline-form hidden" id="habit-inline-form">
+              <input type="text" id="habit-inline-name" placeholder="Habit name…" maxlength="50" required />
+              <button type="submit" class="btn secondary sm">Add</button>
+              <button type="button" class="btn ghost sm" id="habit-inline-cancel">Cancel</button>
+            </form>
           </div>
 
           <div class="bento-grid">
@@ -254,7 +262,10 @@
                   </div>
                   <button class="link-btn" data-jump="inbox">View all →</button>
                 </div>
-                <div class="stack-list" id="overview-action-queue"></div>
+                <div class="stack-list" id="overview-action-queue">
+                  <div class="skeleton-row"><div class="skeleton-line w-70"></div><div class="skeleton-line w-40"></div></div>
+                  <div class="skeleton-row"><div class="skeleton-line w-60"></div><div class="skeleton-line w-35"></div></div>
+                </div>
               </section>
 
               <section class="panel">
@@ -265,7 +276,10 @@
                   </div>
                   <button class="link-btn" data-jump="drive">Open Radar →</button>
                 </div>
-                <div class="stack-list" id="overview-drive-drops"></div>
+                <div class="stack-list" id="overview-drive-drops">
+                  <div class="skeleton-row"><div class="skeleton-line w-65"></div><div class="skeleton-line w-40"></div></div>
+                  <div class="skeleton-row"><div class="skeleton-line w-55"></div><div class="skeleton-line w-35"></div></div>
+                </div>
               </section>
             </div>
 
@@ -278,7 +292,10 @@
                   </div>
                   <button class="link-btn" data-jump="schedule">Full schedule →</button>
                 </div>
-                <div class="countdown-list" id="overview-countdowns"></div>
+                <div class="countdown-list" id="overview-countdowns">
+                  <div class="skeleton-row"><div class="skeleton-line w-60"></div></div>
+                  <div class="skeleton-row"><div class="skeleton-line w-50"></div></div>
+                </div>
               </section>
 
               <section class="panel">
@@ -289,7 +306,10 @@
                   </div>
                 </div>
                 <div class="workload-meter" id="workload-meter"></div>
-                <div class="timeline-list" id="overview-timeline"></div>
+                <div class="timeline-list" id="overview-timeline">
+                  <div class="skeleton-row"><div class="skeleton-line w-70"></div></div>
+                  <div class="skeleton-row"><div class="skeleton-line w-55"></div></div>
+                </div>
               </section>
 
               <section class="panel focus-task-dock" id="focus-task-dock">
@@ -311,6 +331,13 @@
                     </button>
                   </div>
                 </div>
+                <div class="pomo-dock-compact" id="pomo-dock-compact">
+                  <span class="pomo-compact-time mono" id="pomo-compact-time">25:00</span>
+                  <span class="pomo-compact-label" id="pomo-compact-label">Focus · General</span>
+                  <button type="button" class="btn primary sm" id="pomo-compact-start-btn">Start</button>
+                  <button type="button" class="btn ghost sm" id="pomo-dock-toggle-btn" aria-expanded="false">Adjust ▾</button>
+                </div>
+                <div class="pomo-dock-body collapsed" id="pomo-dock-body">
                 <div class="pomo-mini" id="pomo-mini">
                   <div class="pomo-wheel-stage" id="pomo-wheel-stage">
                     <div class="pomo-wheel-frame">
@@ -347,6 +374,7 @@
                     <button type="button" class="btn secondary sm" id="pomo-log-btn" title="Log focus session">Log</button>
                   </div>
                 </div>
+                </div>
                 <div class="divider"></div>
                 <form class="quick-task-form" id="quick-task-form">
                   <input type="text" id="quick-task-input" placeholder="Add a Today task…" autocomplete="off" />
@@ -358,7 +386,7 @@
                     <option value="60">1h</option>
                     <option value="90">1.5h</option>
                   </select>
-                  <button type="submit" class="btn primary sm">Add</button>
+                  <button type="submit" class="btn secondary sm">Add</button>
                 </form>
                 <div class="task-list" id="overview-tasks"></div>
               </section>
@@ -584,7 +612,7 @@
                   <input type="text" id="goal-subject-input" list="goal-subject-datalist" placeholder="Subject (e.g., IM, Surgery)" value="General" />
                   <datalist id="goal-subject-datalist"></datalist>
                   <input type="date" id="goal-target-input" />
-                  <button type="submit" class="btn primary sm">+ Add Goal</button>
+                  <button type="submit" class="btn secondary sm">+ Add Goal</button>
                 </form>
                 <div id="goals-list" class="goals-grid"></div>
               </section>
@@ -641,7 +669,7 @@
   <div class="modal-backdrop hidden" id="palette-modal" role="dialog" aria-modal="true" aria-label="Command Palette">
     <div class="palette-box">
       <div class="palette-input-wrap">
-        <span class="palette-icon">⌘</span>
+        <span class="palette-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
         <input type="text" id="palette-input" placeholder="Search emails, exams, Drive files, studio PDFs, tasks, or jump to view…" autocomplete="off" />
         <kbd>Esc</kbd>
       </div>
@@ -812,6 +840,13 @@
       <button class="btn danger sm" data-bulk="delete">Delete</button>
       <button class="btn ghost sm" id="bulk-clear-btn">Clear</button>
     </div>
+  </div>
+
+  <!-- Timeblock Task Popover -->
+  <div class="slot-popover hidden" id="slot-popover" role="dialog" aria-label="Timeblock task">
+    <input type="time" id="slot-popover-input" aria-label="Scheduled time" />
+    <button type="button" class="btn primary sm" id="slot-popover-save">Save</button>
+    <button type="button" class="btn ghost sm" id="slot-popover-clear">Clear</button>
   </div>
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
