@@ -502,51 +502,69 @@
                 </div>
                 <div class="goals-pomo-bar" id="goals-pomo-bar">
                   <div class="goals-pomo-clock">
-                    <div class="goals-pomo-badge" id="goals-pomo-badge">Focus · General</div>
-                    <div class="goals-pomo-display mono" id="goals-pomo-display">25:00</div>
-                    <div class="pomo-progress-track">
-                      <div class="pomo-progress-fill" id="goals-pomo-progress-fill"></div>
-                    </div>
-                  </div>
-                  <div class="goals-pomo-controls-col">
-                    <div class="goals-pomo-duration-row">
-                      <div class="goals-pomo-presets" id="goals-pomo-presets" role="group" aria-label="Quick Duration Presets">
-                        <button type="button" class="pill goals-pomo-preset" data-pomo-min="15">15m</button>
-                        <button type="button" class="pill goals-pomo-preset active" data-pomo-min="25">25m</button>
-                        <button type="button" class="pill goals-pomo-preset" data-pomo-min="50">50m</button>
-                        <button type="button" class="pill goals-pomo-preset" data-pomo-min="90">90m</button>
-                      </div>
-                      <div class="pomo-custom-stepper" id="goals-pomo-custom-wrap" title="Custom duration (minutes)">
-                        <button type="button" class="pomo-step-btn" id="goals-pomo-dec" aria-label="Decrease minutes">−</button>
-                        <input type="number" class="pomo-min-input mono" id="goals-pomo-min-input" min="1" max="240" value="25" aria-label="Duration in minutes" />
-                        <span class="pomo-min-unit">m</span>
-                        <button type="button" class="pomo-step-btn" id="goals-pomo-inc" aria-label="Increase minutes">+</button>
+                    <div class="goals-pomo-clock-top">
+                      <div class="goals-pomo-badge" id="goals-pomo-badge">Focus · General</div>
+                      <div class="goals-pomo-display mono" id="goals-pomo-display">25:00</div>
+                      <div class="pomo-progress-track">
+                        <div class="pomo-progress-fill" id="goals-pomo-progress-fill"></div>
                       </div>
                     </div>
-                    <div class="pomo-task-row">
-                      <select id="goals-pomo-task-select" class="select-sm pomo-task-select" aria-label="Focus Goal or Task"></select>
-                      <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="goals-pomo-task-done-btn" title="Mark selected task done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Done</span></button>
+                    <div class="goals-pomo-cycle-meta">
+                      <div class="pomo-cycle-dots" id="pomo-cycle-dots" title="Sprints toward Long Break"></div>
+                      <span class="goals-pomo-cycle-label">Cycle</span>
                     </div>
-                    <div class="pomo-controls">
-                      <select id="goals-pomo-subject-select" class="select-sm" aria-label="Focus Subject"></select>
+                    <div class="goals-pomo-primary-actions">
                       <button type="button" class="btn primary sm" id="goals-pomo-start-btn">Start</button>
                       <button type="button" class="btn ghost sm" id="goals-pomo-reset-btn">Reset</button>
                       <button type="button" class="btn secondary sm" id="goals-pomo-log-btn" title="Log focus session">Log</button>
                     </div>
-                    <div class="pomo-cycle-row">
-                      <div class="pomo-cycle-dots" id="pomo-cycle-dots" title="Sprints toward Long Break"></div>
-                      <button type="button" class="pill pomo-opt-btn" id="pomo-autocycle-btn" title="Auto-start next Focus/Break phase">Auto-Cycle</button>
-                      <button type="button" class="pill pomo-opt-btn" id="pomo-flow-btn" title="Count up into Overtime Flow past 00:00">Flow</button>
-                      <button type="button" class="pill pomo-opt-btn" id="pomo-longbreak-btn" title="Long break every 4 sprints (click to cycle)">LB: 15m</button>
+                  </div>
+                  <div class="goals-pomo-controls-col">
+                    <div class="goals-pomo-field">
+                      <span class="goals-pomo-field-label">Duration</span>
+                      <div class="goals-pomo-duration-row">
+                        <div class="goals-pomo-presets" id="goals-pomo-presets" role="group" aria-label="Quick Duration Presets">
+                          <button type="button" class="goals-pomo-preset" data-pomo-min="15">15m</button>
+                          <button type="button" class="goals-pomo-preset active" data-pomo-min="25">25m</button>
+                          <button type="button" class="goals-pomo-preset" data-pomo-min="50">50m</button>
+                          <button type="button" class="goals-pomo-preset" data-pomo-min="90">90m</button>
+                        </div>
+                        <div class="pomo-custom-stepper" id="goals-pomo-custom-wrap" title="Custom duration (minutes)">
+                          <button type="button" class="pomo-step-btn" id="goals-pomo-dec" aria-label="Decrease minutes">−</button>
+                          <input type="number" class="pomo-min-input mono" id="goals-pomo-min-input" min="1" max="240" value="25" aria-label="Duration in minutes" />
+                          <span class="pomo-min-unit">m</span>
+                          <button type="button" class="pomo-step-btn" id="goals-pomo-inc" aria-label="Increase minutes">+</button>
+                        </div>
+                      </div>
                     </div>
-                    <div class="pomo-ambient-row" role="group" aria-label="Ambient Soundscapes">
-                      <span class="pomo-ambient-label">Ambient</span>
-                      <button type="button" class="pill pomo-ambient-btn active" data-ambient="off">Off</button>
-                      <button type="button" class="pill pomo-ambient-btn" data-ambient="brown">Brown</button>
-                      <button type="button" class="pill pomo-ambient-btn" data-ambient="rain">Rain</button>
-                      <button type="button" class="pill pomo-ambient-btn" data-ambient="binaural">Hum</button>
-                      <input type="range" id="ambient-volume" class="ambient-slider" min="0" max="100" value="35" aria-label="Ambient volume" />
+                    <div class="goals-pomo-field">
+                      <span class="goals-pomo-field-label">Goal or Task</span>
+                      <div class="pomo-task-row">
+                        <select id="goals-pomo-task-select" class="select-sm pomo-task-select" aria-label="Focus Goal or Task"></select>
+                        <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="goals-pomo-task-done-btn" title="Mark selected task done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Done</span></button>
+                      </div>
                     </div>
+                    <div class="goals-pomo-field">
+                      <span class="goals-pomo-field-label">Subject</span>
+                      <select id="goals-pomo-subject-select" class="select-sm goals-pomo-full-select" aria-label="Focus Subject"></select>
+                    </div>
+                  </div>
+                </div>
+                <div class="goals-pomo-footer">
+                  <div class="pomo-cycle-row">
+                    <button type="button" class="pill pomo-opt-btn" id="pomo-autocycle-btn" title="Auto-start next Focus/Break phase">Auto-Cycle</button>
+                    <button type="button" class="pill pomo-opt-btn" id="pomo-flow-btn" title="Count up into Overtime Flow past 00:00">Flow</button>
+                    <button type="button" class="pill pomo-opt-btn" id="pomo-longbreak-btn" title="Long break every 4 sprints (click to cycle)">LB: 15m</button>
+                  </div>
+                  <div class="pomo-ambient-row" role="group" aria-label="Ambient Soundscapes">
+                    <span class="pomo-ambient-label">Ambient</span>
+                    <div class="pomo-ambient-seg">
+                      <button type="button" class="pomo-ambient-btn active" data-ambient="off">Off</button>
+                      <button type="button" class="pomo-ambient-btn" data-ambient="brown">Brown</button>
+                      <button type="button" class="pomo-ambient-btn" data-ambient="rain">Rain</button>
+                      <button type="button" class="pomo-ambient-btn" data-ambient="binaural">Hum</button>
+                    </div>
+                    <input type="range" id="ambient-volume" class="ambient-slider hidden" min="0" max="100" value="35" aria-label="Ambient volume" />
                   </div>
                 </div>
               </section>

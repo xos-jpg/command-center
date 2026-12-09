@@ -2384,7 +2384,10 @@
       b.classList.toggle("active", b.dataset.ambient === state.ambient.mode);
     });
     const slider = document.getElementById("ambient-volume");
-    if (slider) slider.value = String(Math.round(state.ambient.volume * 100));
+    if (slider) {
+      slider.value = String(Math.round(state.ambient.volume * 100));
+      slider.classList.toggle("hidden", state.ambient.mode === "off");
+    }
   }
 
   function stopAmbient(fadeSec = 0.2) {
