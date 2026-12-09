@@ -2368,10 +2368,14 @@
   function loadAmbientPrefs() {
     try {
       const raw = JSON.parse(localStorage.getItem(AMBIENT_PREFS_KEY) || "{}");
-      if (["off", "brown", "rain", "binaural"].includes(raw.mode)) state.ambient.mode = raw.mode;
       if (Number.isFinite(Number(raw.volume))) state.ambient.volume = Math.max(0, Math.min(1, Number(raw.volume)));
     } catch {}
+    state.ambient.mode = "off";
     updateAmbientUI();
+  }
+
+  function ambientTargetGain() {
+    return Math.max(0.001, state.ambient.volume * 0.55);
   }
 
   function saveAmbientPrefs() {
@@ -2417,9 +2421,10 @@
     try {
       const ctx = ensureAudioCtx();
       if (!ctx) return;
+      if (ctx.state === "suspended") void ctx.resume().catch(() => {});
       const mg = ctx.createGain();
       mg.gain.setValueAtTime(0.0001, ctx.currentTime);
-      mg.gain.setTargetAtTime(Math.max(0.001, state.ambient.volume * 0.22), ctx.currentTime, 0.15);
+      mg.gain.setTargetAtTime(ambientTargetGain(), ctx.currentTime, 0.15);
       mg.connect(soundEngine.limiter || ctx.destination);
       ambientEngine.masterGain = mg;
 
@@ -2447,7 +2452,7 @@
       if (mode === "brown") {
         const lp = ctx.createBiquadFilter();
         lp.type = "lowpass";
-        lp.frequency.setValueAtTime(360, ctx.currentTime);
+        lp.frequency.setValueAtTime(420, ctx.currentTime);
         src.connect(lp);
         lp.connect(mg);
         src.start();
@@ -2455,11 +2460,11 @@
       } else if (mode === "rain") {
         const bp = ctx.createBiquadFilter();
         bp.type = "bandpass";
-        bp.frequency.setValueAtTime(1150, ctx.currentTime);
-        bp.Q.setValueAtTime(0.65, ctx.currentTime);
+        bp.frequency.setValueAtTime(1350, ctx.currentTime);
+        bp.Q.setValueAtTime(0.55, ctx.currentTime);
         const lp = ctx.createBiquadFilter();
         lp.type = "lowpass";
-        lp.frequency.setValueAtTime(2600, ctx.currentTime);
+        lp.frequency.setValueAtTime(3200, ctx.currentTime);
         src.connect(bp);
         bp.connect(lp);
         lp.connect(mg);
@@ -2468,9 +2473,9 @@
       } else if (mode === "binaural") {
         const lp = ctx.createBiquadFilter();
         lp.type = "lowpass";
-        lp.frequency.setValueAtTime(240, ctx.currentTime);
+        lp.frequency.setValueAtTime(260, ctx.currentTime);
         const bedGain = ctx.createGain();
-        bedGain.gain.setValueAtTime(0.45, ctx.currentTime);
+        bedGain.gain.setValueAtTime(0.5, ctx.currentTime);
         src.connect(lp);
         lp.connect(bedGain);
         bedGain.connect(mg);
@@ -2481,9 +2486,9 @@
         const oscGain = ctx.createGain();
         osc1.type = "sine";
         osc2.type = "sine";
-        osc1.frequency.setValueAtTime(180, ctx.currentTime);
-        osc2.frequency.setValueAtTime(194, ctx.currentTime);
-        oscGain.gain.setValueAtTime(0.18, ctx.currentTime);
+        osc1.frequency.setValueAtTime(160, ctx.currentTime);
+        osc2.frequency.setValueAtTime(174, ctx.currentTime);
+        oscGain.gain.setValueAtTime(0.28, ctx.currentTime);
         osc1.connect(oscGain);
         osc2.connect(oscGain);
         oscGain.connect(mg);
@@ -2491,7 +2496,9 @@
         osc2.start();
         ambientEngine.nodes = [src, lp, bedGain, osc1, osc2, oscGain, mg];
       }
-    } catch {}
+    } catch (err) {
+      console.warn("Ambient audio error:", err);
+    }
   }
 
   function setAmbientMode(mode) {
@@ -2731,8 +2738,9 @@
     if (!soundEngine.ctx) {
       soundEngine.ctx = new Ctx();
     }
-    if (soundEngine.ctx.state === "suspended") {
-      void soundEngine.ctx.resume().catch(() => {});
+    const ctx = soundEngine.ctx;
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
     }
     if (!soundEngine.limiter && typeof ctx.createDynamicsCompressor === "function") {
       const comp = ctx.createDynamicsCompressor();
@@ -4322,7 +4330,7 @@
       state.ambient.volume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
       saveAmbientPrefs();
       if (ambientEngine.masterGain && soundEngine.ctx) {
-        ambientEngine.masterGain.gain.setTargetAtTime(Math.max(0.0001, state.ambient.volume * 0.22), soundEngine.ctx.currentTime, 0.05);
+        ambientEngine.masterGain.gain.setTargetAtTime(ambientTargetGain(), soundEngine.ctx.currentTime, 0.05);
       }
     });
     document.getElementById("btn-add-habit")?.addEventListener("click", () => {
