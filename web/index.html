@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Command Center</title>
   <meta name="theme-color" id="meta-theme-color" content="#090b10" />
-  <link rel="icon" id="app-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' transform='translate(4 4)'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="icon" id="app-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 6L6 11l10 5 10-5-10-5z'/%3E%3Cpath d='M6 21l10 5 10-5'/%3E%3Cpath d='M6 16l10 5 10-5'/%3E%3C/g%3E%3C/svg%3E" />
   <script>
     (() => {
       try {
@@ -46,9 +46,9 @@
       <span class="desktop-titlebar-title">Command Center</span>
     </div>
     <div class="desktop-win-controls">
-      <button type="button" class="win-btn" id="win-btn-min" title="Minimize" aria-label="Minimize">─</button>
-      <button type="button" class="win-btn" id="win-btn-max" title="Maximize" aria-label="Maximize">□</button>
-      <button type="button" class="win-btn win-btn-close" id="win-btn-close" title="Close" aria-label="Close">✕</button>
+      <button type="button" class="win-btn" id="win-btn-min" title="Minimize" aria-label="Minimize"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+      <button type="button" class="win-btn" id="win-btn-max" title="Maximize" aria-label="Maximize"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/></svg></button>
+      <button type="button" class="win-btn win-btn-close" id="win-btn-close" title="Close" aria-label="Close"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
     </div>
   </div>
 
@@ -136,7 +136,7 @@
     <div class="main-wrap">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Toggle Menu" aria-label="Toggle Menu">☰</button>
+          <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Toggle Menu" aria-label="Toggle Menu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
           <div>
             <h1 class="greeting" id="greeting-text">Good evening, Vince</h1>
             <div class="clock-line">
@@ -172,7 +172,7 @@
               <kbd>Ctrl K</kbd>
             </button>
 
-            <button type="button" class="btn secondary sm ritual-trigger-btn" id="btn-daily-ritual" title="60s Daily Plan / Evening Shutdown (D)">☀ Plan Day</button>
+            <button type="button" class="btn secondary sm ritual-trigger-btn" id="btn-daily-ritual" title="60s Daily Plan / Evening Shutdown (D)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Plan Day</span></button>
 
             <div class="quick-add-wrap" id="quick-add-wrap">
               <button type="button" class="btn secondary sm quick-add-btn" id="quick-add-btn" aria-haspopup="true" aria-expanded="false" title="Quick Actions">
@@ -224,8 +224,8 @@
                     <button type="button" class="sound-level-btn" data-set-sound="crisp">Crisp</button>
                   </div>
                   <div class="sound-test-row">
-                    <button type="button" class="btn secondary sm sound-test-btn" id="sound-test-btn">▶ UI Sound</button>
-                    <button type="button" class="btn secondary sm sound-test-btn" id="sound-timer-test-btn" title="Test Pomodoro completion chime">🔔 Timer Chime</button>
+                    <button type="button" class="btn secondary sm sound-test-btn" id="sound-test-btn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>UI Sound</span></button>
+                    <button type="button" class="btn secondary sm sound-test-btn" id="sound-timer-test-btn" title="Test Pomodoro completion chime"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Timer Chime</span></button>
                   </div>
                 </div>
               </div>
@@ -338,7 +338,7 @@
                   </div>
                   <div class="pomo-task-row">
                     <select id="pomo-task-select" class="select-sm pomo-task-select" aria-label="Focus Goal or Task"></select>
-                    <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="pomo-task-done-btn" title="Mark selected task done">✓ Done</button>
+                    <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="pomo-task-done-btn" title="Mark selected task done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Done</span></button>
                   </div>
                   <div class="pomo-controls">
                     <select id="pomo-subject-select" class="select-sm" aria-label="Focus Subject"></select>
@@ -525,7 +525,7 @@
                     </div>
                     <div class="pomo-task-row">
                       <select id="goals-pomo-task-select" class="select-sm pomo-task-select" aria-label="Focus Goal or Task"></select>
-                      <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="goals-pomo-task-done-btn" title="Mark selected task done">✓ Done</button>
+                      <button type="button" class="btn secondary sm hidden pomo-task-done-btn" id="goals-pomo-task-done-btn" title="Mark selected task done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Done</span></button>
                     </div>
                     <div class="pomo-controls">
                       <select id="goals-pomo-subject-select" class="select-sm" aria-label="Focus Subject"></select>
@@ -644,7 +644,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h3>Add Today Task</h3>
-        <button class="icon-btn close-modal" data-close="task-modal">✕</button>
+        <button class="icon-btn close-modal" data-close="task-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <form id="modal-task-form" class="modal-form">
         <label>Task Title
@@ -693,7 +693,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h3>Add Custom Exam / Deadline</h3>
-        <button class="icon-btn close-modal" data-close="deadline-modal">✕</button>
+        <button class="icon-btn close-modal" data-close="deadline-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <form id="modal-deadline-form" class="modal-form">
         <label>Title
@@ -730,11 +730,11 @@
     <div class="modal-card ritual-modal-card">
       <div class="modal-head">
         <h3>Daily Ritual</h3>
-        <button class="icon-btn close-modal" data-close="ritual-modal">✕</button>
+        <button class="icon-btn close-modal" data-close="ritual-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <div class="ritual-tabs" role="tablist">
-        <button type="button" class="ritual-tab active" data-ritual-tab="morning" role="tab" aria-selected="true">☀ Morning Plan</button>
-        <button type="button" class="ritual-tab" data-ritual-tab="evening" role="tab" aria-selected="false">☾ Evening Shutdown</button>
+        <button type="button" class="ritual-tab active" data-ritual-tab="morning" role="tab" aria-selected="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Morning Plan</span></button>
+        <button type="button" class="ritual-tab" data-ritual-tab="evening" role="tab" aria-selected="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Evening Shutdown</span></button>
       </div>
       <div class="ritual-summary-grid" id="ritual-summary"></div>
       <form id="ritual-form" class="modal-form">
@@ -769,7 +769,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h3>Item Note</h3>
-        <button class="icon-btn close-modal" data-close="note-modal">✕</button>
+        <button class="icon-btn close-modal" data-close="note-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <form id="modal-note-form" class="modal-form">
         <p class="panel-sub" id="note-item-label"></p>

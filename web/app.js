@@ -292,8 +292,8 @@
     { id: "clinical", label: "Midnight Clinical", mode: "dark", fontHint: "Chakra Petch · IBM Plex", swatches: ["#061014", "#0b181f", "#14b8a6"] },
     { id: "nord", label: "Nordic Frost", mode: "dark", fontHint: "Syne · DM Sans · Fira", swatches: ["#191e28", "#212734", "#7dd3fc"] },
     { id: "mocha", label: "Catppuccin Mocha", mode: "dark", fontHint: "Bricolage · Nunito · Space", swatches: ["#13121c", "#1b1927", "#c084fc"] },
-    { id: "paper", label: "Warm Paper", mode: "light", fontHint: "Fraunces · Source Serif", swatches: ["#f3f0ea", "#faf8f4", "#8a522c"] },
-    { id: "light", label: "Crisp Light", mode: "light", fontHint: "Roboto Slab · Jakarta", swatches: ["#f4f6fa", "#ffffff", "#4f46e5"] },
+    { id: "paper", label: "Warm Paper", mode: "light", fontHint: "Source Serif 4 · Courier Prime", swatches: ["#f3f0ea", "#faf8f4", "#8a522c"] },
+    { id: "light", label: "Crisp Light", mode: "light", fontHint: "Roboto Slab · Jakarta", swatches: ["#f4f6fa", "#ffffff", "#2563eb"] },
   ];
 
   function isLightTheme() {
@@ -1068,7 +1068,7 @@
     const pill = document.getElementById("ritual-intention-pill");
     if (pill) {
       if (morning?.intention) {
-        pill.textContent = `🎯 ${morning.intention}`;
+        pill.textContent = `Focus: ${morning.intention}`;
         pill.classList.remove("hidden");
       } else {
         pill.classList.add("hidden");
@@ -1079,7 +1079,11 @@
       const hr = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila", hour: "numeric", hour12: false }));
       const isEve = hr >= 17;
       const done = isEve ? Boolean(evening) : Boolean(morning);
-      btn.textContent = isEve ? `☾ Shutdown${done ? " ✓" : ""}` : `☀ Plan Day${done ? " ✓" : ""}`;
+      const iconSvg = isEve
+        ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+        : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+      btn.innerHTML = `${iconSvg}<span>${isEve ? "Shutdown" : "Plan Day"}</span>`;
+      btn.classList.toggle("is-done", done);
     }
   }
 
@@ -1550,10 +1554,10 @@
               <span>${escapeHtml(t.title)}</span>
               ${
                 !t.completed
-                  ? `<button type="button" class="goal-task-focus-btn" data-pomo-key="goaltask:${g.id}:${t.id}" title="Focus on this task in Pomodoro">▶</button>`
+                  ? `<button type="button" class="goal-task-focus-btn" data-pomo-key="goaltask:${g.id}:${t.id}" title="Focus on this task in Pomodoro" aria-label="Focus"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg></button>`
                   : ""
               }
-              <button type="button" class="goal-task-del" data-goal-id="${g.id}" data-task-id="${t.id}" title="Remove task">✕</button>
+              <button type="button" class="goal-task-del" data-goal-id="${g.id}" data-task-id="${t.id}" title="Remove task" aria-label="Remove task"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
             </li>`
           )
           .join("");
@@ -1570,8 +1574,8 @@
                 </div>
               </div>
               <div class="goal-card-actions">
-                <button type="button" class="btn secondary sm goal-focus-btn" data-pomo-key="goal:${g.id}" title="Focus on this goal in Pomodoro">▶ Focus</button>
-                <button type="button" class="btn secondary sm goal-del-btn" data-goal-id="${g.id}" title="Delete goal">✕</button>
+                <button type="button" class="btn secondary sm goal-focus-btn" data-pomo-key="goal:${g.id}" title="Focus on this goal in Pomodoro"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Focus</span></button>
+                <button type="button" class="btn secondary sm goal-del-btn" data-goal-id="${g.id}" title="Delete goal" aria-label="Delete goal"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
               </div>
             </div>
             <div class="goal-progress-bar"><div class="goal-progress-fill" style="width:${pct}%"></div></div>
