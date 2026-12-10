@@ -30,6 +30,7 @@ def _make_config(tmp_path: pathlib.Path) -> StudioConfig:
 
 
 def _mock_drive(monkeypatch: pytest.MonkeyPatch, remote_store: dict[str, bytes]) -> None:
+    monkeypatch.setattr(state_sync, "resolve_local_drive_sync_dir", lambda *a, **kw: None)
     monkeypatch.setattr(state_sync, "resolve_drive_subfolder", lambda **kwargs: "cmd-folder-456")
 
     def fake_upload(local_path: pathlib.Path, personal_account: str, folder_id: str) -> dict[str, str]:
@@ -158,3 +159,50 @@ def test_pull_state_guards_server_and_unpushed_edits(tmp_path: pathlib.Path, mon
     res = state_sync.pull_state(db_path=pc2_db, config=cfg, force=True, check_server=True)
     assert res["status"] == "pulled"
     assert [t["title"] for t in Database(pc2_db).list_tasks()] == ["Remote task"]
+
+
+def test_drivefs_state_sync_push_pull_and_conflict(tmp_path: pathlib.Path) -> None:
+    cfg = _make_config(tmp_path)
+    drivefs_dir = tmp_path / "drivefs_cc"
+
+    pc1_db = tmp_path / "pc1" / "command_center.db"
+    Database(pc1_db).create_task("DriveFS synced task")
+    res1 = state_sync.push_state(db_path=pc1_db, config=cfg, drive_sync_dir=drivefs_dir)
+    assert res1["status"] == "pushed"
+    assert res1["transport"] == "drivefs"
+    assert (drivefs_dir / state_sync.STATE_DB_REMOTE_NAME).exists()
+    assert (drivefs_dir / state_sync.STATE_META_REMOTE_NAME).exists()
+
+    res_unchanged = state_sync.push_state(db_path=pc1_db, config=cfg, only_if_changed=True, drive_sync_dir=drivefs_dir)
+    assert res_unchanged["status"] == "unchanged"
+
+    pc2_db = tmp_path / "pc2" / "command_center.db"
+    res_pull = state_sync.pull_state(
+        db_path=pc2_db,
+        config=cfg,
+        check_server=False,
+        rescan_local_studio=False,
+        drive_sync_dir=drivefs_dir,
+    )
+    assert res_pull["status"] == "pulled"
+    assert res_pull["transport"] == "drivefs"
+    assert [t["title"] for t in Database(pc2_db).list_tasks()] == ["DriveFS synced task"]
+
+    res_again = state_sync.pull_state(
+        db_path=pc2_db,
+        config=cfg,
+        check_server=False,
+        rescan_local_studio=False,
+        drive_sync_dir=drivefs_dir,
+    )
+    assert res_again["status"] == "up_to_date"
+
+    Database(pc2_db).create_task("PC2 local edit")
+    with pytest.raises(state_sync.StateSyncConflictError, match="unpushed edits"):
+        state_sync.pull_state(
+            db_path=pc2_db,
+            config=cfg,
+            check_server=False,
+            rescan_local_studio=False,
+            drive_sync_dir=drivefs_dir,
+        )

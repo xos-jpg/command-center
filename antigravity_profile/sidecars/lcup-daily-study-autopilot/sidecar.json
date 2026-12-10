@@ -1,0 +1,33 @@
+{
+  "builtin": "schedule",
+  "args": [
+    "CRON_TZ=Asia/Manila 0 21 * * *",
+    "agentapi",
+    "new-conversation",
+    "--",
+    "Run the daily LCUP Year 3 Pre-Read Trans and SGD Simulator pipeline inside `C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio`. Step 1: Register gcalendar, gdrive, and gmail CLIs if needed, then run `C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\pipelines\\study_autopilot\\calendar_watcher.py scan --lookahead-days 7`. Step 2: For each pending lecture/SGD topic returned, run `run_workflow` on `C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\pipelines\\study_autopilot\\run_study_workflow.py` with `Args={\"subject\": ..., \"topic\": ..., \"event_date\": ..., \"lecturer\": ..., \"mode\": \"both\", \"upload\": true}`, then call `calendar_watcher.py mark-done` with the event_id and Drive URLs. Official Diagnostic Algorithms crop directly from indexed textbooks first and only fall back to Harrison-style SVGs when no relevant book figure exists; all per-case Concept Maps use Harrison's 22E SVG style. Never block if a primary book is missing (the workflow auto-supplements with official PH/international CPGs). Step 3: Write a combined summary JSON to `C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\work\\daily_digests\\last_run.json` and run `deliver_and_notify.py digest --summary-json ... --mode auto` so any ready PDFs and missing-book alerts are drafted in Gmail and logged to Drive."
+  ],
+  "restart_policy": "always",
+  "display_name": "LCUP Daily Pre-Read & SGD Autopilot",
+  "description": "Every day at 9:00 PM (Asia/Manila), scans your LCUP calendar 7 days ahead and generates Pre-Read Trans and SGD Simulator PDFs from your indexed Drive textbooks (cropping official algorithms directly) and official PH/international CPGs, uploads them to Drive, and drafts a daily summary with any missing-book alerts.",
+  "agent_permissions": {
+    "workspace_uris": [
+      "file:///C:/Users/vince/.gemini/antigravity/scratch/lcup-med-studio"
+    ],
+    "access_grants": [
+      "command(gcalendar readonly calendars)",
+      "command(gcalendar readonly events)",
+      "command(gdrive readonly ls)",
+      "command(gdrive readonly download)",
+      "command(gdrive mutate mkdir)",
+      "command(gdrive mutate upload)",
+      "command(gdrive mutate update)",
+      "command(gmail mutate create-draft)",
+      "command(C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\core\\book_index.py)",
+      "command(C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\pipelines\\study_autopilot\\calendar_watcher.py)",
+      "command(C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\pipelines\\study_autopilot\\build_preread_trans.py)",
+      "command(C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\pipelines\\study_autopilot\\build_sgd_simulator.py)",
+      "command(C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\pipelines\\study_autopilot\\deliver_and_notify.py)"
+    ]
+  }
+}

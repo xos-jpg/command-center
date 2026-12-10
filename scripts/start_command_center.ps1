@@ -30,7 +30,7 @@ if (-not (Test-ServerReady)) {
         $SyncScript = Join-Path $PSScriptRoot "sync_pc.ps1"
         if (Test-Path $SyncScript) {
             try {
-                & $SyncScript -Mode Pull -NoStopServer *>> $AutoSyncLog
+                & $SyncScript -Mode Pull -NoStopServer -SkipProfile *>> $AutoSyncLog
             } catch {
                 "[$(Get-Date -Format o)] Auto-pull skipped/failed: $_" | Add-Content -Encoding UTF8 $AutoSyncLog
             }

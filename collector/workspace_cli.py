@@ -8,6 +8,7 @@ import pathlib
 import shutil
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -28,6 +29,10 @@ def resolve_cli(name: str) -> str:
     found = shutil.which(name)
     if found:
         return found
+    plugin_dir = _PLUGINS_ROOT / name
+    if plugin_dir.exists():
+        for exe_path in plugin_dir.rglob(f"{name}.exe"):
+            return str(exe_path)
     fb = _CLI_FALLBACKS.get(name, "")
     if fb and pathlib.Path(fb).exists():
         subprocess.run([fb, "--version"], capture_output=True, text=True, check=False)
@@ -63,7 +68,16 @@ def run_cli_raw(
         if proc.returncode == 0:
             return proc.stdout.strip()
         last_err = proc.stderr.strip() or proc.stdout.strip()
-        if "RATE_LIMIT_EXCEEDED" in last_err or "rateLimitExceeded" in last_err or "429" in last_err:
+        transient = (
+            "RATE_LIMIT_EXCEEDED",
+            "rateLimitExceeded",
+            "429",
+            "SEC_E_UNTRUSTED_ROOT",
+            "failed to download",
+            "connection reset",
+            "unexpected EOF",
+        )
+        if any(tok in last_err for tok in transient):
             time.sleep(2.0 * (attempt + 1))
             continue
         break
@@ -113,27 +127,38 @@ def fetch_calendar_events(
 
     collected: list[tuple[str, str, dict[str, Any]]] = []
     seen_keys: set[tuple[str, str]] = set()
-    for cal in calendars:
-        cal_id = str(cal.get("id") or "")
-        cal_name = str(cal.get("summary") or cal_id)
-        if not cal_id or not cal.get("selected", True):
-            continue
-        try:
-            events = run_cli_json(
-                "gcalendar",
-                account,
-                ["readonly", "events", "--cal", cal_id, "--start", start_iso, "--end", end_iso, "--max", "100"],
-                timeout=60,
-            )
-            if isinstance(events, list):
-                for ev in events:
-                    if isinstance(ev, dict) and ev.get("id"):
-                        key = (cal_id, str(ev["id"]))
-                        if key not in seen_keys:
-                            seen_keys.add(key)
-                            collected.append((cal_id, cal_name, ev))
-        except Exception as exc:
-            errors.append(f"Calendar {cal_name}: {exc}")
+    active_cals = [
+        (str(cal.get("id") or ""), str(cal.get("summary") or cal.get("id") or ""))
+        for cal in calendars
+        if cal.get("id") and cal.get("selected", True)
+    ]
+
+    def _fetch_one_cal(cal_id: str, cal_name: str) -> list[tuple[str, str, dict[str, Any]]]:
+        events = run_cli_json(
+            "gcalendar",
+            account,
+            ["readonly", "events", "--cal", cal_id, "--start", start_iso, "--end", end_iso, "--max", "100"],
+            timeout=60,
+        )
+        out: list[tuple[str, str, dict[str, Any]]] = []
+        if isinstance(events, list):
+            for ev in events:
+                if isinstance(ev, dict) and ev.get("id"):
+                    out.append((cal_id, cal_name, ev))
+        return out
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futs = {pool.submit(_fetch_one_cal, cid, cname): (cid, cname) for cid, cname in active_cals}
+        for fut in as_completed(futs):
+            cid, cname = futs[fut]
+            try:
+                for cal_id, cal_name, ev in fut.result():
+                    key = (cal_id, str(ev["id"]))
+                    if key not in seen_keys:
+                        seen_keys.add(key)
+                        collected.append((cal_id, cal_name, ev))
+            except Exception as exc:
+                errors.append(f"Calendar {cname}: {exc}")
     return collected, errors
 
 
@@ -143,46 +168,70 @@ def fetch_drive_radar(config: StudioConfig) -> tuple[list[dict[str, Any]], list[
     # Deduplicate by (file_id) keeping richer folder metadata when present
     by_id: dict[str, dict[str, Any]] = {}
 
-    for account_label, account in (("lcup", config.lcup_account), ("personal", config.personal_account)):
-        try:
-            recent = run_cli_json("gdrive", account, ["readonly", "recent", "--max", "25"], timeout=60)
-            if isinstance(recent, list):
-                for item in recent:
-                    if isinstance(item, dict) and item.get("id"):
-                        fid = str(item["id"])
-                        if fid not in by_id:
-                            by_id[fid] = {
-                                "item": item,
-                                "account": account,
-                                "account_label": account_label,
-                                "source_label": f"Recent ({account_label.upper()})",
-                                "folder_subject": "General",
-                            }
-        except Exception as exc:
-            errors.append(f"Drive recent ({account_label}): {exc}")
+    def _fetch_recent(account_label: str, account: str) -> list[dict[str, Any]]:
+        recent = run_cli_json("gdrive", account, ["readonly", "recent", "--max", "25"], timeout=60)
+        out: list[dict[str, Any]] = []
+        if isinstance(recent, list):
+            for item in recent:
+                if isinstance(item, dict) and item.get("id"):
+                    out.append({
+                        "item": item,
+                        "account": account,
+                        "account_label": account_label,
+                        "source_label": f"Recent ({account_label.upper()})",
+                        "folder_subject": "General",
+                    })
+        return out
 
-    for folder in config.watched_drive_folders:
-        time.sleep(0.35)
-        try:
-            items = run_cli_json(
-                "gdrive",
-                folder["account"],
-                ["readonly", "ls", folder["folder_id"], "--max", "25"],
-                timeout=60,
-            )
-            if isinstance(items, list):
-                for item in items:
-                    if isinstance(item, dict) and item.get("id"):
-                        fid = str(item["id"])
-                        by_id[fid] = {
-                            "item": item,
-                            "account": folder["account"],
-                            "account_label": folder["account_label"],
-                            "source_label": folder["label"],
-                            "folder_subject": folder["subject"],
-                        }
-        except Exception as exc:
-            errors.append(f"Drive folder {folder['label']}: {exc}")
+    def _fetch_folder(folder: dict[str, str], idx: int) -> list[dict[str, Any]]:
+        if idx > 0:
+            time.sleep(0.15 * (idx % 3))
+        items = run_cli_json(
+            "gdrive",
+            folder["account"],
+            ["readonly", "ls", folder["folder_id"], "--max", "25"],
+            timeout=60,
+        )
+        out: list[dict[str, Any]] = []
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, dict) and item.get("id"):
+                    out.append({
+                        "item": item,
+                        "account": folder["account"],
+                        "account_label": folder["account_label"],
+                        "source_label": folder["label"],
+                        "folder_subject": folder["subject"],
+                    })
+        return out
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        rec_futs = {
+            pool.submit(_fetch_recent, lbl, acc): lbl
+            for lbl, acc in (("lcup", config.lcup_account), ("personal", config.personal_account))
+        }
+        for fut in as_completed(rec_futs):
+            lbl = rec_futs[fut]
+            try:
+                for entry in fut.result():
+                    fid = str(entry["item"]["id"])
+                    if fid not in by_id:
+                        by_id[fid] = entry
+            except Exception as exc:
+                errors.append(f"Drive recent ({lbl}): {exc}")
+
+        fld_futs = {
+            pool.submit(_fetch_folder, folder, idx): folder
+            for idx, folder in enumerate(config.watched_drive_folders)
+        }
+        for fut in as_completed(fld_futs):
+            folder = fld_futs[fut]
+            try:
+                for entry in fut.result():
+                    fid = str(entry["item"]["id"])
+                    by_id[fid] = entry
+            except Exception as exc:
+                errors.append(f"Drive folder {folder['label']}: {exc}")
 
     return list(by_id.values()), errors
 

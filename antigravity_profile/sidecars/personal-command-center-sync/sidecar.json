@@ -1,0 +1,29 @@
+{
+  "builtin": "schedule",
+  "args": [
+    "CRON_TZ=Asia/Manila 30 6 * * *",
+    "agentapi",
+    "new-conversation",
+    "--",
+    "Refresh Vince's Personal Command Center using the command-center-sync workflow. First register CLIs if needed (`gmail --version`, `gcalendar --version`, `gdrive --version`), then run `C:\\Users\\vince\\.gemini\\antigravity\\scratch\\command-center\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\command-center\\collector\\sync.py --full --export-html --upload-drive` to pull LCUP and personal Gmail, Google Calendar, Google Drive radar, and local lcup-med-studio artifacts, rebuild `exports\\command_center_snapshot.html`, and update it in Google Drive. Summarize any urgent or Google Classroom emails, upcoming exams, new Drive drops, and report the snapshot Drive URL."
+  ],
+  "restart_policy": "always",
+  "display_name": "Personal Command Center Morning Sync",
+  "description": "Every morning at 6:30 AM (Asia/Manila), refreshes LCUP & personal Gmail, Calendar, Drive radar, and local lcup-med-studio artifacts, then uploads a portable HTML snapshot to Google Drive.",
+  "agent_permissions": {
+    "workspace_uris": [
+      "file:///C:/Users/vince/.gemini/antigravity/scratch/command-center"
+    ],
+    "access_grants": [
+      "command(gmail readonly read)",
+      "command(gcalendar readonly calendars)",
+      "command(gcalendar readonly events)",
+      "command(gdrive readonly recent)",
+      "command(gdrive readonly ls)",
+      "command(gdrive mutate mkdir)",
+      "command(gdrive mutate upload)",
+      "command(gdrive mutate update)",
+      "command(C:\\Users\\vince\\.gemini\\antigravity\\scratch\\command-center\\.venv\\Scripts\\python.exe C:\\Users\\vince\\.gemini\\antigravity\\scratch\\command-center\\collector\\sync.py)"
+    ]
+  }
+}

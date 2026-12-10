@@ -26,6 +26,7 @@ from collector.workspace_cli import (
 from server.db import DEFAULT_DB_PATH, Database, now_manila_iso
 
 MANILA_TZ = ZoneInfo("Asia/Manila")
+DEFAULT_DRIVEFS_SYNC_DIR = pathlib.Path(r"G:\My Drive\VT\Command Center")
 STATE_DB_REMOTE_NAME = "command_center_state.db"
 STATE_META_REMOTE_NAME = "command_center_state.meta.json"
 LOCAL_META_FILENAME = "state_sync_meta.json"
@@ -56,6 +57,33 @@ USER_STATE_TABLES = (
 
 class StateSyncConflictError(RuntimeError):
     """Raised when pushing or pulling would overwrite newer/unpushed state."""
+
+
+def resolve_local_drive_sync_dir(config: StudioConfig | None = None) -> pathlib.Path | None:
+    """Return local Google Drive for Desktop sync folder if mounted/configured, else None."""
+    env_val = os.environ.get("COMMAND_CENTER_DRIVE_SYNC_DIR")
+    if env_val is not None:
+        stripped = env_val.strip()
+        return pathlib.Path(stripped) if stripped else None
+    if DEFAULT_DRIVEFS_SYNC_DIR.exists() or DEFAULT_DRIVEFS_SYNC_DIR.parent.exists():
+        return DEFAULT_DRIVEFS_SYNC_DIR
+    return None
+
+
+def _atomic_copy_file(src: pathlib.Path, dst: pathlib.Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
+    os.close(fd)
+    tmp_path = pathlib.Path(tmp_name)
+    try:
+        shutil.copy2(src, tmp_path)
+        os.replace(tmp_path, dst)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
 
 
 def sha256_file(path: pathlib.Path) -> str:
@@ -182,8 +210,9 @@ def push_state(
     config: StudioConfig | None = None,
     force: bool = False,
     only_if_changed: bool = False,
+    drive_sync_dir: pathlib.Path | None = None,
 ) -> dict[str, Any]:
-    """Create a consistent SQLite snapshot and upload it to Personal Google Drive."""
+    """Create a consistent SQLite snapshot and push it via DriveFS (preferred) or gdrive CLI."""
     resolved_db = pathlib.Path(db_path) if db_path else DEFAULT_DB_PATH
     cfg = config or load_studio_config()
     Database(resolved_db)
@@ -199,30 +228,46 @@ def push_state(
                 "hostname": socket.gethostname(),
             }
 
-    folder_id = resolve_drive_subfolder(
-        personal_account=cfg.personal_account,
-        parent_folder_id=cfg.vt_root_folder_id,
-        subfolder_name="Command Center",
-        create_if_missing=True,
-    )
+    local_sync_dir = drive_sync_dir if drive_sync_dir is not None else resolve_local_drive_sync_dir(cfg)
+    transport = "drivefs" if local_sync_dir is not None else "gdrive_cli"
+    folder_id = ""
 
     with tempfile.TemporaryDirectory(prefix="cc_push_") as tmp_str:
         tmp_dir = pathlib.Path(tmp_str)
         remote_meta_tmp = tmp_dir / "remote_meta.json"
-        if not force and download_drive_file_by_name(
-            STATE_META_REMOTE_NAME,
-            remote_meta_tmp,
-            cfg.personal_account,
-            folder_id,
-        ):
-            remote_meta = json.loads(remote_meta_tmp.read_text(encoding="utf-8"))
-            remote_sha = str(remote_meta.get("sha256") or "")
-            if remote_sha and remote_sha != local_meta.get("remote_sha256"):
-                raise StateSyncConflictError(
-                    f"Remote Drive state was updated by {remote_meta.get('hostname', 'another PC')} "
-                    f"at {remote_meta.get('pushed_at', 'unknown time')}. "
-                    "Run --pull-state first, or pass --force to overwrite."
-                )
+        if local_sync_dir is not None:
+            local_sync_dir.mkdir(parents=True, exist_ok=True)
+            remote_meta_path = local_sync_dir / STATE_META_REMOTE_NAME
+            if not force and remote_meta_path.exists():
+                remote_meta = json.loads(remote_meta_path.read_text(encoding="utf-8"))
+                remote_sha = str(remote_meta.get("sha256") or "")
+                if remote_sha and remote_sha != local_meta.get("remote_sha256"):
+                    raise StateSyncConflictError(
+                        f"Remote Drive state was updated by {remote_meta.get('hostname', 'another PC')} "
+                        f"at {remote_meta.get('pushed_at', 'unknown time')}. "
+                        "Run --pull-state first, or pass --force to overwrite."
+                    )
+        else:
+            folder_id = resolve_drive_subfolder(
+                personal_account=cfg.personal_account,
+                parent_folder_id=cfg.vt_root_folder_id,
+                subfolder_name="Command Center",
+                create_if_missing=True,
+            )
+            if not force and download_drive_file_by_name(
+                STATE_META_REMOTE_NAME,
+                remote_meta_tmp,
+                cfg.personal_account,
+                folder_id,
+            ):
+                remote_meta = json.loads(remote_meta_tmp.read_text(encoding="utf-8"))
+                remote_sha = str(remote_meta.get("sha256") or "")
+                if remote_sha and remote_sha != local_meta.get("remote_sha256"):
+                    raise StateSyncConflictError(
+                        f"Remote Drive state was updated by {remote_meta.get('hostname', 'another PC')} "
+                        f"at {remote_meta.get('pushed_at', 'unknown time')}. "
+                        "Run --pull-state first, or pass --force to overwrite."
+                    )
 
         snap_db = tmp_dir / STATE_DB_REMOTE_NAME
         sha = create_consistent_backup(resolved_db, snap_db)
@@ -241,8 +286,14 @@ def push_state(
         snap_meta = tmp_dir / STATE_META_REMOTE_NAME
         snap_meta.write_text(json.dumps(meta_payload, indent=2), encoding="utf-8")
 
-        db_upload = upload_or_update_drive_file(snap_db, cfg.personal_account, folder_id)
-        meta_upload = upload_or_update_drive_file(snap_meta, cfg.personal_account, folder_id)
+        if local_sync_dir is not None:
+            _atomic_copy_file(snap_db, local_sync_dir / STATE_DB_REMOTE_NAME)
+            _atomic_copy_file(snap_meta, local_sync_dir / STATE_META_REMOTE_NAME)
+            db_upload = {"url": str(local_sync_dir / STATE_DB_REMOTE_NAME)}
+            meta_upload = {"url": str(local_sync_dir / STATE_META_REMOTE_NAME)}
+        else:
+            db_upload = upload_or_update_drive_file(snap_db, cfg.personal_account, folder_id)
+            meta_upload = upload_or_update_drive_file(snap_meta, cfg.personal_account, folder_id)
 
     _write_local_meta(
         resolved_db,
@@ -253,16 +304,20 @@ def push_state(
             "synced_at": pushed_at,
             "hostname": hostname,
             "folder_id": folder_id,
+            "transport": transport,
+            "sync_dir": str(local_sync_dir) if local_sync_dir is not None else "",
         },
     )
 
     return {
         "status": "pushed",
+        "transport": transport,
         "sha256": sha,
         "pushed_at": pushed_at,
         "hostname": hostname,
         "counts": counts,
         "folder_id": folder_id,
+        "sync_dir": str(local_sync_dir) if local_sync_dir is not None else "",
         "db_url": db_upload.get("url", ""),
         "meta_url": meta_upload.get("url", ""),
     }
@@ -274,8 +329,9 @@ def pull_state(
     force: bool = False,
     check_server: bool = True,
     rescan_local_studio: bool = True,
+    drive_sync_dir: pathlib.Path | None = None,
 ) -> dict[str, Any]:
-    """Download and validate the SQLite state snapshot from Personal Google Drive."""
+    """Download and validate the SQLite state snapshot via DriveFS (preferred) or gdrive CLI."""
     if check_server and is_local_server_running():
         raise RuntimeError(
             "Local Command Center server is running on 127.0.0.1:8787. "
@@ -284,12 +340,9 @@ def pull_state(
 
     resolved_db = pathlib.Path(db_path) if db_path else DEFAULT_DB_PATH
     cfg = config or load_studio_config()
-    folder_id = resolve_drive_subfolder(
-        personal_account=cfg.personal_account,
-        parent_folder_id=cfg.vt_root_folder_id,
-        subfolder_name="Command Center",
-        create_if_missing=False,
-    )
+    local_sync_dir = drive_sync_dir if drive_sync_dir is not None else resolve_local_drive_sync_dir(cfg)
+    transport = "drivefs" if local_sync_dir is not None else "gdrive_cli"
+    folder_id = ""
 
     local_meta = _read_local_meta(resolved_db)
     with tempfile.TemporaryDirectory(prefix="cc_pull_") as tmp_str:
@@ -297,15 +350,36 @@ def pull_state(
         tmp_meta = tmp_dir / STATE_META_REMOTE_NAME
         tmp_db = tmp_dir / STATE_DB_REMOTE_NAME
 
-        if not download_drive_file_by_name(STATE_META_REMOTE_NAME, tmp_meta, cfg.personal_account, folder_id):
-            raise FileNotFoundError(
-                f"Remote state metadata '{STATE_META_REMOTE_NAME}' not found in Drive folder {folder_id}. "
-                "Run --push-state from your primary PC first."
+        if local_sync_dir is not None:
+            src_meta = local_sync_dir / STATE_META_REMOTE_NAME
+            src_db = local_sync_dir / STATE_DB_REMOTE_NAME
+            if not src_meta.exists():
+                raise FileNotFoundError(
+                    f"Remote state metadata '{STATE_META_REMOTE_NAME}' not found in DriveFS folder {local_sync_dir}. "
+                    "Run --push-state from your primary PC first."
+                )
+            if not src_db.exists():
+                raise FileNotFoundError(
+                    f"Remote state database '{STATE_DB_REMOTE_NAME}' not found in DriveFS folder {local_sync_dir}."
+                )
+            shutil.copy2(src_meta, tmp_meta)
+            shutil.copy2(src_db, tmp_db)
+        else:
+            folder_id = resolve_drive_subfolder(
+                personal_account=cfg.personal_account,
+                parent_folder_id=cfg.vt_root_folder_id,
+                subfolder_name="Command Center",
+                create_if_missing=False,
             )
-        if not download_drive_file_by_name(STATE_DB_REMOTE_NAME, tmp_db, cfg.personal_account, folder_id):
-            raise FileNotFoundError(
-                f"Remote state database '{STATE_DB_REMOTE_NAME}' not found in Drive folder {folder_id}."
-            )
+            if not download_drive_file_by_name(STATE_META_REMOTE_NAME, tmp_meta, cfg.personal_account, folder_id):
+                raise FileNotFoundError(
+                    f"Remote state metadata '{STATE_META_REMOTE_NAME}' not found in Drive folder {folder_id}. "
+                    "Run --push-state from your primary PC first."
+                )
+            if not download_drive_file_by_name(STATE_DB_REMOTE_NAME, tmp_db, cfg.personal_account, folder_id):
+                raise FileNotFoundError(
+                    f"Remote state database '{STATE_DB_REMOTE_NAME}' not found in Drive folder {folder_id}."
+                )
 
         remote_meta = json.loads(tmp_meta.read_text(encoding="utf-8"))
         remote_sha = str(remote_meta.get("sha256") or "")
@@ -321,6 +395,7 @@ def pull_state(
             ):
                 return {
                     "status": "up_to_date",
+                    "transport": transport,
                     "remote_sha256": remote_sha,
                     "remote_hostname": remote_meta.get("hostname", ""),
                     "pushed_at": remote_meta.get("pushed_at", ""),
@@ -368,11 +443,14 @@ def pull_state(
             "synced_at": now_manila_iso(),
             "hostname": socket.gethostname(),
             "folder_id": folder_id,
+            "transport": transport,
+            "sync_dir": str(local_sync_dir) if local_sync_dir is not None else "",
         },
     )
 
     return {
         "status": "pulled",
+        "transport": transport,
         "remote_sha256": remote_sha,
         "remote_hostname": remote_meta.get("hostname", ""),
         "pushed_at": remote_meta.get("pushed_at", ""),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import pathlib
 import sys
@@ -172,63 +173,85 @@ def run_sync(
             re_counts = reclassify_stored_rows(db, config)
             counts.update(re_counts)
         elif full and not local_only:
-            # 1. Gmail (LCUP + Personal)
-            email_rows: list[dict] = []
-            seen_email_ids: set[str] = set()
-            for label, account in (("lcup", config.lcup_account), ("personal", config.personal_account)):
-                try:
-                    msgs = fetch_gmail_messages(account)
-                    for msg in msgs:
-                        mid = str(msg.get("id") or "")
-                        if not mid or mid in seen_email_ids:
-                            continue
-                        seen_email_ids.add(mid)
-                        norm = classify_email(msg, account, label, config, now_iso)
-                        if norm is not None:
-                            email_rows.append(norm)
-                except Exception as exc:
-                    errors.append(f"Gmail ({label}): {exc}")
+            def _pull_gmail() -> tuple[list[dict], list[str]]:
+                rows: list[dict] = []
+                errs: list[str] = []
+                seen: set[str] = set()
+                for label, account in (("lcup", config.lcup_account), ("personal", config.personal_account)):
+                    try:
+                        msgs = fetch_gmail_messages(account)
+                        for msg in msgs:
+                            mid = str(msg.get("id") or "")
+                            if not mid or mid in seen:
+                                continue
+                            seen.add(mid)
+                            norm = classify_email(msg, account, label, config, now_iso)
+                            if norm is not None:
+                                rows.append(norm)
+                    except Exception as exc:
+                        errs.append(f"Gmail ({label}): {exc}")
+                return rows, errs
 
+            def _pull_calendar() -> tuple[list[dict], list[str]]:
+                try:
+                    raw_events, cal_errors = fetch_calendar_events(config.personal_account)
+                    ev_rows = [
+                        classify_calendar_event(ev, cal_id, cal_name, config, now_iso)
+                        for cal_id, cal_name, ev in raw_events
+                    ]
+                    return ev_rows, cal_errors
+                except Exception as exc:
+                    return [], [f"Calendar: {exc}"]
+
+            def _pull_drive() -> tuple[list[dict], list[str]]:
+                try:
+                    raw_drive, drv_errors = fetch_drive_radar(config)
+                    drv_rows = [
+                        classify_drive_file(
+                            entry["item"],
+                            entry["account"],
+                            entry["account_label"],
+                            entry["source_label"],
+                            entry["folder_subject"],
+                            config,
+                            now_iso,
+                        )
+                        for entry in raw_drive
+                    ]
+                    return drv_rows, drv_errors
+                except Exception as exc:
+                    return [], [f"Drive: {exc}"]
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                f_gm = pool.submit(_pull_gmail)
+                f_cal = pool.submit(_pull_calendar)
+                f_drv = pool.submit(_pull_drive)
+                email_rows, gm_errs = f_gm.result()
+                ev_rows, cal_errs = f_cal.result()
+                drv_rows, drv_errs = f_drv.result()
+
+            errors.extend(gm_errs)
+            errors.extend(cal_errs)
+            errors.extend(drv_errs)
             if email_rows:
                 counts["emails"] = db.replace_emails(email_rows)
-
-            # 2. Google Calendar (Personal account hosts YL3 + Family + Holidays)
-            try:
-                raw_events, cal_errors = fetch_calendar_events(config.personal_account)
-                errors.extend(cal_errors)
-                ev_rows = [
-                    classify_calendar_event(ev, cal_id, cal_name, config, now_iso)
-                    for cal_id, cal_name, ev in raw_events
-                ]
-                if ev_rows:
-                    counts["events"] = db.replace_calendar_events(ev_rows)
-            except Exception as exc:
-                errors.append(f"Calendar: {exc}")
-
-            # 3. Google Drive Radar (Both accounts + watched folders)
-            try:
-                raw_drive, drv_errors = fetch_drive_radar(config)
-                errors.extend(drv_errors)
-                drv_rows = [
-                    classify_drive_file(
-                        entry["item"],
-                        entry["account"],
-                        entry["account_label"],
-                        entry["source_label"],
-                        entry["folder_subject"],
-                        config,
-                        now_iso,
-                    )
-                    for entry in raw_drive
-                ]
-                if drv_rows:
-                    total_d, new_d = db.sync_drive_files(drv_rows, sync_id)
-                    counts["drive_files"] = total_d
-                    counts["drive_new"] = new_d
-            except Exception as exc:
-                errors.append(f"Drive: {exc}")
+            if ev_rows:
+                counts["events"] = db.replace_calendar_events(ev_rows)
+            if drv_rows:
+                total_d, new_d = db.sync_drive_files(drv_rows, sync_id)
+                counts["drive_files"] = total_d
+                counts["drive_new"] = new_d
 
         if do_export_html:
+            from exporter.static_export import DEFAULT_META_PATH
+
+            prev_drive_url = ""
+            if DEFAULT_META_PATH.exists():
+                try:
+                    prev_drive_url = str(json.loads(DEFAULT_META_PATH.read_text(encoding="utf-8")).get("drive_url") or "")
+                except Exception:
+                    prev_drive_url = ""
+
             snap_path = export_snapshot(db, config=config)
             counts["snapshot_path"] = str(snap_path)
             if upload_drive:
@@ -240,8 +263,8 @@ def run_sync(
                     )
                     counts["snapshot_drive_url"] = up["url"]
                     save_snapshot_meta(drive_url=up["url"], file_id=up["file_id"])
-                    # Re-export once with updated Drive URL embedded in meta
-                    export_snapshot(db, config=config)
+                    if up["url"] != prev_drive_url:
+                        export_snapshot(db, config=config)
                 except Exception as exc:
                     errors.append(f"Snapshot Drive upload: {exc}")
             else:

@@ -1,4 +1,7 @@
 ﻿{
+    "agy-powertools":  {
+                           "enabled":  true
+                       },
     "android-cli-plugin":  {
                                "id":  "antigravity-plugins-official/plugin/android-cli-plugin",
                                "marketplace":  "antigravity-plugins-official",
@@ -7,13 +10,18 @@
     "chemistry":  {
                       "id":  "antigravity-plugins-official/plugin/chemistry",
                       "marketplace":  "antigravity-plugins-official",
-                      "version":  "1.0.2"
+                      "version":  "1.0.3"
                   },
     "chrome-devtools-plugin":  {
                                    "id":  "antigravity-plugins-official/plugin/chrome-devtools-plugin",
                                    "marketplace":  "antigravity-plugins-official",
                                    "version":  "1.10.1"
                                },
+    "cloudflare":  {
+                       "id":  "antigravity-plugins-partners/plugin/cloudflare",
+                       "marketplace":  "antigravity-plugins-partners",
+                       "version":  "1.0.4-agy.b60dbb07"
+                   },
     "docusign":  {
                      "id":  "antigravity-plugins-partners/plugin/docusign",
                      "marketplace":  "antigravity-plugins-partners",
@@ -27,7 +35,7 @@
     "gdocs":  {
                   "id":  "antigravity-plugins-official/plugin/gdocs",
                   "marketplace":  "antigravity-plugins-official",
-                  "version":  "0.0.9"
+                  "version":  "0.0.10"
               },
     "gdrive":  {
                    "id":  "antigravity-plugins-official/plugin/gdrive",
@@ -57,7 +65,7 @@
     "gsheets":  {
                     "id":  "antigravity-plugins-official/plugin/gsheets",
                     "marketplace":  "antigravity-plugins-official",
-                    "version":  "0.0.8"
+                    "version":  "0.0.9"
                 },
     "gslides":  {
                     "id":  "antigravity-plugins-official/plugin/gslides",
@@ -67,17 +75,17 @@
     "science-overview":  {
                              "id":  "antigravity-plugins-official/plugin/science-overview",
                              "marketplace":  "antigravity-plugins-official",
-                             "version":  "1.0.0"
+                             "version":  "1.0.2"
                          },
     "scientific-literature":  {
                                   "id":  "antigravity-plugins-official/plugin/scientific-literature",
                                   "marketplace":  "antigravity-plugins-official",
-                                  "version":  "1.0.2"
+                                  "version":  "1.1.0"
                               },
     "structural-biology":  {
                                "id":  "antigravity-plugins-official/plugin/structural-biology",
                                "marketplace":  "antigravity-plugins-official",
-                               "version":  "1.0.2"
+                               "version":  "1.0.3"
                            },
     "swarm":  {
                   "enabled":  true

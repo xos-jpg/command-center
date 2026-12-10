@@ -1,0 +1,21 @@
+{
+  "builtin": "schedule",
+  "args": [
+    "CRON_TZ=Asia/Manila 0 21 * * *",
+    "agentapi",
+    "new-conversation",
+    "--",
+    "Run the daily Personal Google Drive autosort for Vince (`tan.vincentchristian@gmail.com`). Step 1: Ensure `gdrive` is available (if missing on PATH, run `& 'C:\\Users\\vince\\.gemini\\config\\plugins\\gdrive\\skills\\gdrive\\scripts\\gdrive.cmd' --version` once, then always call bare `gdrive`), and set `$env:AGY_ACCOUNT = 'tan.vincentchristian@gmail.com'`. Never touch the LCUP account. Step 2: Read `C:\\Users\\vince\\.gemini\\antigravity\\scratch\\lcup-med-studio\\config.json` to get `vt_med_yl3_folder_id` and `subject_subfolders` (`01_Pre-Read Transes`, `02_Lecture Transes`, `03_SGD Simulator`, `04_Exams`). Step 3: List ALL items in Personal Drive root using `gdrive readonly ls root --max 0 --json` (ALWAYS pass `root` and `--max 0`, otherwise `gdrive` returns global files capped at 20), and list the subject folders under `vt_med_yl3_folder_id` using `gdrive readonly ls <vt_med_yl3_folder_id> --json`. Inspect ONLY non-folder loose files in Personal Drive root—never move, rename, or touch any folders (especially `VT/` or `AGY-Bridge/`). Step 4: For each loose file in root, match its filename against the `VT/01_Med_YL3/` subject folders and deliverable types. If both subject and type (`Pre-Read`, `Lecture`, `SGD`, `Exam`/`LE`/`Samplex`/`TOS`/`Quiz`) are high-confidence, list that subject folder (`gdrive readonly ls <subject_folder_id> --json`), create the missing standard subfolder via `gdrive mutate mkdir` only if absent, and move the file with `gdrive mutate mv <file_id> <dest_folder_id>`. If the subject is high-confidence (e.g., ResMed protocol/research docs, matched subject recording/transcript/reference) but deliverable type is general, move it to `VT/01_Med_YL3/<Subject>/`. If a `gdrive mutate mv` hits a transient 403 `RATE_LIMIT_EXCEEDED`, retry once after a brief pause. Leave any ambiguous, cross-subject (`Grade calculator`, `Secretary Hub`), non-medical, or unmapped files untouched in root. Strict safety rule: NEVER delete, trash, rename, or change sharing/permissions on any file. Step 5: Report results concisely in two Markdown tables: Moved Files (`File | Destination | Reason`) and Skipped / Needs Review (`File | Reason`). If nothing needed sorting, reply in one line."
+  ],
+  "restart_policy": "always",
+  "display_name": "Personal Drive Daily Autosort",
+  "description": "Every day at 9:00 PM (Asia/Manila), scans loose files in your Personal Google Drive root, auto-moves confident LCUP Year 3 subject matches into VT/01_Med_YL3/<Subject>/ subfolders (never deleting/trashing), and summarizes moved vs. skipped files.",
+  "agent_permissions": {
+    "access_grants": [
+      "read_file(C:/Users/vince/.gemini/antigravity/scratch/lcup-med-studio/config.json)",
+      "command(gdrive readonly ls)",
+      "command(gdrive mutate mv)",
+      "command(gdrive mutate mkdir)"
+    ]
+  }
+}

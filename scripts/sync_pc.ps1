@@ -29,10 +29,9 @@ $VenvPython = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 $ProfileDir = Join-Path $ProjectRoot "antigravity_profile"
 $GeminiConfigDir = Join-Path $env:USERPROFILE ".gemini\config"
 $StudioRoot = if ($env:LCUP_STUDIO_ROOT) { $env:LCUP_STUDIO_ROOT } else { Join-Path $env:USERPROFILE ".gemini\antigravity\scratch\lcup-med-studio" }
-$CustomSkills = @("command-center-sync", "lcup-exam-prep-generator", "lcup-study-autopilot", "smart")
 
 function Copy-FileIfChanged {
-    param([string]$Src, [string]$Dst, [switch]$BackupExisting)
+    param([string]$Src, [string]$Dst, [switch]$BackupExisting, [switch]$SkipIfDstNewer)
     if (-not (Test-Path $Src)) { return }
     $DstDir = Split-Path -Parent $Dst
     New-Item -ItemType Directory -Force -Path $DstDir | Out-Null
@@ -40,6 +39,14 @@ function Copy-FileIfChanged {
         $srcHash = (Get-FileHash -Path $Src -Algorithm SHA256).Hash
         $dstHash = (Get-FileHash -Path $Dst -Algorithm SHA256).Hash
         if ($srcHash -eq $dstHash) { return }
+        if ($SkipIfDstNewer) {
+            $srcTime = (Get-Item $Src).LastWriteTimeUtc
+            $dstTime = (Get-Item $Dst).LastWriteTimeUtc
+            if ($dstTime -gt $srcTime) {
+                Write-Host "[SKIP newer local] $Dst" -ForegroundColor Yellow
+                return
+            }
+        }
         if ($BackupExisting) {
             Copy-Item -Path $Dst -Destination "$Dst.bak" -Force
         }
@@ -63,16 +70,32 @@ function Export-AntigravityProfile {
         }
     }
 
-    foreach ($skill in $CustomSkills) {
-        $sSrc = Join-Path $GeminiConfigDir "skills\$skill"
-        $sDst = Join-Path $ProfileDir "skills\$skill"
-        if (Test-Path $sSrc) {
+    $SkillsRoot = Join-Path $GeminiConfigDir "skills"
+    if (Test-Path $SkillsRoot) {
+        Get-ChildItem $SkillsRoot -Directory | Where-Object { $_.Name -notmatch '^[._]' } | ForEach-Object {
+            $sSrc = $_.FullName
+            $sDst = Join-Path $ProfileDir "skills\$($_.Name)"
             Get-ChildItem $sSrc -Recurse -File | ForEach-Object {
                 $rel = $_.FullName.Substring($sSrc.Length).TrimStart("\")
                 Copy-FileIfChanged -Src $_.FullName -Dst (Join-Path $sDst $rel)
             }
         }
     }
+
+    $SidecarsRoot = Join-Path $GeminiConfigDir "sidecars"
+    if (Test-Path $SidecarsRoot) {
+        Get-ChildItem $SidecarsRoot -Directory | Where-Object { $_.Name -notmatch '^[._]' } | ForEach-Object {
+            $scJson = Join-Path $_.FullName "sidecar.json"
+            if (Test-Path $scJson) {
+                Copy-FileIfChanged -Src $scJson -Dst (Join-Path $ProfileDir "sidecars\$($_.Name)\sidecar.json")
+            }
+        }
+    }
+
+    [ordered]@{
+        exported_at = (Get-Date).ToString("o")
+        hostname    = $env:COMPUTERNAME
+    } | ConvertTo-Json -Depth 2 | Set-Content -Encoding UTF8 (Join-Path $ProfileDir "profile_meta.json")
 
     $CfgPath = Join-Path $GeminiConfigDir "config.json"
     if (Test-Path $CfgPath) {
@@ -103,13 +126,14 @@ function Import-AntigravityProfile {
         return
     }
     New-Item -ItemType Directory -Force -Path $GeminiConfigDir | Out-Null
-    Copy-FileIfChanged -Src (Join-Path $ProfileDir "AGENTS.md") -Dst (Join-Path $GeminiConfigDir "AGENTS.md") -BackupExisting
+    $skipNewer = -not $Force
+    Copy-FileIfChanged -Src (Join-Path $ProfileDir "AGENTS.md") -Dst (Join-Path $GeminiConfigDir "AGENTS.md") -BackupExisting -SkipIfDstNewer:$skipNewer
 
     $RulesSrc = Join-Path $ProfileDir "rules"
     $RulesDst = Join-Path $GeminiConfigDir "rules"
     if (Test-Path $RulesSrc) {
         Get-ChildItem $RulesSrc -Filter "*.md" -File | ForEach-Object {
-            Copy-FileIfChanged -Src $_.FullName -Dst (Join-Path $RulesDst $_.Name) -BackupExisting
+            Copy-FileIfChanged -Src $_.FullName -Dst (Join-Path $RulesDst $_.Name) -BackupExisting -SkipIfDstNewer:$skipNewer
         }
     }
 
@@ -118,7 +142,16 @@ function Import-AntigravityProfile {
     if (Test-Path $SkillsSrc) {
         Get-ChildItem $SkillsSrc -Recurse -File | ForEach-Object {
             $rel = $_.FullName.Substring($SkillsSrc.Length).TrimStart("\")
-            Copy-FileIfChanged -Src $_.FullName -Dst (Join-Path $SkillsDst $rel) -BackupExisting
+            Copy-FileIfChanged -Src $_.FullName -Dst (Join-Path $SkillsDst $rel) -BackupExisting -SkipIfDstNewer:$skipNewer
+        }
+    }
+
+    $SidecarsSrc = Join-Path $ProfileDir "sidecars"
+    $SidecarsDst = Join-Path $GeminiConfigDir "sidecars"
+    if (Test-Path $SidecarsSrc) {
+        Get-ChildItem $SidecarsSrc -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring($SidecarsSrc.Length).TrimStart("\")
+            Copy-FileIfChanged -Src $_.FullName -Dst (Join-Path $SidecarsDst $rel) -BackupExisting -SkipIfDstNewer:$skipNewer
         }
     }
     Write-Host "[OK] Applied Antigravity profile -> $GeminiConfigDir" -ForegroundColor Green

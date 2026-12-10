@@ -1,0 +1,19 @@
+{
+  "builtin": "schedule",
+  "args": [
+    "CRON_TZ=Asia/Manila 0 9 * * 1",
+    "agentapi",
+    "new-conversation",
+    "--",
+    "Check Vince's Personal Gmail (tan.vincentchristian@gmail.com) by setting $env:AGY_ACCOUNT = \"tan.vincentchristian@gmail.com\" in PowerShell and running `gmail readonly search \"newer_than:14d (hostinger OR vultr OR railway OR systeme OR beehiiv OR partnerstack OR elevenlabs OR opus OR submagic OR firstpromoter OR stripe OR wise OR paypal) (affiliate OR referral OR payout OR commission OR approved OR earnings)\" --max 15`. Read any relevant matches with `gmail readonly read`. Summarize in tight bullets: (1) SelfHostCost (Hostinger — remind Vince to manually email payments@hostingermedia.com before month-end once >= $100 and >= 3 approved sales; Vultr; Railway), (2) CreatorStackCost (Systeme.io; Beehiiv/PartnerStack), (3) VoiceCalc (ElevenLabs/Stripe; OpusClip & Submagic/FirstPromoter), and (4) PayPal / Wise / Stripe incoming payouts. If nothing relevant is found, reply in one line that there are no new affiliate or payout emails."
+  ],
+  "restart_policy": "always",
+  "display_name": "Weekly Affiliate Payout Watcher",
+  "description": "Every Monday at 9:00 AM (Asia/Manila), scans Personal Gmail for Hostinger, Vultr, Railway, Systeme.io, Beehiiv/PartnerStack, ElevenLabs/Stripe, OpusClip/Submagic/FirstPromoter, Wise, and PayPal affiliate approval, conversion, and payout emails.",
+  "agent_permissions": {
+    "access_grants": [
+      "command(gmail readonly search)",
+      "command(gmail readonly read)"
+    ]
+  }
+}

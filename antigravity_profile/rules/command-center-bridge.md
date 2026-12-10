@@ -5,6 +5,8 @@ description: "Apply whenever working on Vince's Personal Command Center (command
 
 # Personal Command Center Cross-Workspace Bridge
 
-Antigravity only auto-loads `command-center/AGENTS.md` when that folder is the active workspace. Apply the full project rules below whenever modifying, syncing, or debugging the Personal Command Center from any session:
+Apply the full project rules at `C:\Users\vince\.gemini\antigravity\scratch\command-center\AGENTS.md` whenever modifying, syncing, or debugging the Personal Command Center from any session:
 
-@[Command Center Rules](~/.gemini/antigravity/scratch/command-center/AGENTS.md)
+- **Python `.venv` & `pytest` gate**: Always run `C:\Users\vince\.gemini\antigravity\scratch\command-center\.venv\Scripts\python.exe` and pass `-m pytest tests -q` after any code edit.
+- **Single Source of Truth**: Read subjects, themes, Google accounts, and Drive folder IDs from `lcup-med-studio/config.json` via `collector/config_loader.py`.
+- **Two-PC Auto-Push**: After verified code/UI/rule edits (`pytest` passing), commit and push to `origin/main`.
