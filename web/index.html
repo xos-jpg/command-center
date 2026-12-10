@@ -331,6 +331,9 @@
                     </button>
                   </div>
                 </div>
+                <div class="study-target-track hidden" id="dock-study-target-track" title="Today's study target progress">
+                  <div class="study-target-fill" id="dock-study-target-fill" style="width: 0%"></div>
+                </div>
                 <div class="pomo-dock-compact" id="pomo-dock-compact">
                   <span class="pomo-compact-time mono" id="pomo-compact-time">25:00</span>
                   <span class="pomo-compact-label" id="pomo-compact-label">Focus · General</span>
@@ -779,12 +782,14 @@
         <button class="icon-btn close-modal" data-close="ritual-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <div class="ritual-tabs" role="tablist">
-        <button type="button" class="ritual-tab active" data-ritual-tab="morning" role="tab" aria-selected="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Morning Plan</span></button>
-        <button type="button" class="ritual-tab" data-ritual-tab="evening" role="tab" aria-selected="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Evening Shutdown</span></button>
+        <button type="button" class="ritual-tab active" data-ritual-tab="morning" role="tab" aria-selected="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Morning Plan</span></button>
+        <button type="button" class="ritual-tab" data-ritual-tab="evening" role="tab" aria-selected="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Evening Shutdown</span></button>
+        <button type="button" class="ritual-tab" data-ritual-tab="history" role="tab" aria-selected="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
       </div>
       <div class="ritual-summary-grid" id="ritual-summary"></div>
       <form id="ritual-form" class="modal-form">
         <div id="ritual-morning-fields">
+          <div class="ritual-carryover-box hidden" id="ritual-carryover-box"></div>
           <label>Today's Main Intention
             <input type="text" id="ritual-intention-input" placeholder="e.g. Finish Cardiology LE2 + OB-GYN EFM pre-read" />
           </label>
@@ -801,6 +806,9 @@
           <label>Today's Win / Reflection
             <textarea id="ritual-win-input" rows="3" placeholder="What went well today? What carries over to tomorrow?"></textarea>
           </label>
+        </div>
+        <div id="ritual-history-fields" class="hidden">
+          <div class="ritual-history-list" id="ritual-history-list"></div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn ghost close-modal" data-close="ritual-modal">Close</button>

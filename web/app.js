@@ -1017,7 +1017,7 @@
       : `<div class="empty-state">No events in the next 7 days.</div>`;
 
     // Focus + Today Tasks
-    document.getElementById("dock-focus-sub").textContent = `${state.data.focus?.today_minutes || 0}m focused today · ${state.data.focus?.streak_days || 0}d streak`;
+    renderFocusTargetProgress();
     const tasks = state.data.tasks || [];
     document.getElementById("overview-tasks").innerHTML = tasks.length
       ? tasks
@@ -1062,6 +1062,50 @@
       : `<span class="habit-empty">No habits yet</span>`;
   }
 
+  function getStudyTargetMin() {
+    const m = state.data?.rituals?.morning;
+    return m && Number(m.study_target_min) > 0 ? Number(m.study_target_min) : 0;
+  }
+
+  function formatFocusProgressText(todayMin, streakDays, targetMin) {
+    const mins = Number(todayMin) || 0;
+    const streak = Number(streakDays) || 0;
+    if (targetMin > 0) {
+      const pct = Math.min(100, Math.round((mins / targetMin) * 100));
+      return `${mins}m / ${targetMin}m (${pct}%) · ${streak}d streak`;
+    }
+    return `${mins}m focused today · ${streak}d streak`;
+  }
+
+  function renderFocusTargetProgress() {
+    const f = state.data?.focus || { today_minutes: 0, streak_days: 0 };
+    const targetMin = getStudyTargetMin();
+    const text = formatFocusProgressText(f.today_minutes, f.streak_days, targetMin);
+    const dockSub = document.getElementById("dock-focus-sub");
+    if (dockSub) dockSub.textContent = text;
+    const gSub = document.getElementById("goals-pomo-sub");
+    if (gSub) gSub.textContent = text;
+    const sSub = document.getElementById("studio-focus-summary");
+    if (sSub) {
+      sSub.textContent = targetMin > 0
+        ? `${f.today_minutes || 0}m / ${targetMin}m today · ${f.streak_days || 0}-day streak`
+        : `${f.today_minutes || 0}m today · ${f.streak_days || 0}-day streak`;
+    }
+    const track = document.getElementById("dock-study-target-track");
+    const fill = document.getElementById("dock-study-target-fill");
+    if (track && fill) {
+      if (targetMin > 0) {
+        const pct = Math.min(100, Math.round(((f.today_minutes || 0) / targetMin) * 100));
+        track.classList.remove("hidden");
+        track.title = `Study target: ${f.today_minutes || 0}m / ${targetMin}m (${pct}%)`;
+        fill.style.width = `${pct}%`;
+        fill.classList.toggle("is-complete", pct >= 100);
+      } else {
+        track.classList.add("hidden");
+      }
+    }
+  }
+
   function renderRitualUI() {
     const rituals = state.data?.rituals || {};
     const morning = rituals.morning || null;
@@ -1069,12 +1113,19 @@
     const pill = document.getElementById("ritual-intention-pill");
     if (pill) {
       if (morning?.intention) {
-        pill.textContent = `Focus: ${morning.intention}`;
+        const targetSuffix = morning.study_target_min ? ` · ${Math.round(Number(morning.study_target_min) / 60 * 10) / 10}h target` : "";
+        pill.textContent = `Focus: ${morning.intention}${targetSuffix}`;
+        pill.title = "Click to edit Daily Ritual";
+        pill.classList.remove("hidden");
+      } else if (morning?.study_target_min) {
+        pill.textContent = `Study Target: ${morning.study_target_min}m`;
+        pill.title = "Click to edit Daily Ritual";
         pill.classList.remove("hidden");
       } else {
         pill.classList.add("hidden");
       }
     }
+    renderFocusTargetProgress();
     const btn = document.getElementById("btn-daily-ritual");
     if (btn) {
       const hr = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila", hour: "numeric", hour12: false }));
@@ -1086,6 +1137,40 @@
       btn.innerHTML = `${iconSvg}<span>${isEve ? "Shutdown" : "Plan Day"}</span>`;
       btn.classList.toggle("is-done", done);
     }
+  }
+
+  function renderRitualHistory() {
+    const listEl = document.getElementById("ritual-history-list");
+    if (!listEl) return;
+    const history = state.data?.rituals?.history || [];
+    if (!history.length) {
+      listEl.innerHTML = `<div class="empty-state">No saved rituals yet. Save a Morning Plan or Evening Shutdown to build your log.</div>`;
+      return;
+    }
+    listEl.innerHTML = history
+      .map((entry) => {
+        const m = entry.morning;
+        const e = entry.evening;
+        const targetBadge = m?.study_target_min
+          ? `<span class="ritual-history-target">${m.study_target_min}m target</span>`
+          : "";
+        const mRow = m
+          ? `<div class="ritual-history-row"><small>Plan</small>${escapeHtml(m.intention || "Study target set")}</div>`
+          : "";
+        const eRow = e?.win_note
+          ? `<div class="ritual-history-row"><small>Shutdown</small>${escapeHtml(e.win_note)}</div>`
+          : "";
+        return `
+          <div class="ritual-history-card">
+            <div class="ritual-history-head">
+              <span class="ritual-history-date">${escapeHtml(entry.date)}</span>
+              ${targetBadge}
+            </div>
+            ${mRow}
+            ${eRow}
+          </div>`;
+      })
+      .join("");
   }
 
   function openRitualModal(tab = null) {
@@ -1104,6 +1189,19 @@
     });
     document.getElementById("ritual-morning-fields")?.classList.toggle("hidden", nextTab !== "morning");
     document.getElementById("ritual-evening-fields")?.classList.toggle("hidden", nextTab !== "evening");
+    document.getElementById("ritual-history-fields")?.classList.toggle("hidden", nextTab !== "history");
+    document.getElementById("ritual-save-btn")?.classList.toggle("hidden", nextTab === "history");
+
+    const carryBox = document.getElementById("ritual-carryover-box");
+    const carry = rituals.yesterday_carryover;
+    if (carryBox) {
+      if (carry?.win_note) {
+        carryBox.innerHTML = `<strong>Last shutdown (${escapeHtml(carry.date)}):</strong> ${escapeHtml(carry.win_note)}`;
+        carryBox.classList.remove("hidden");
+      } else {
+        carryBox.classList.add("hidden");
+      }
+    }
 
     const intInp = document.getElementById("ritual-intention-input");
     if (intInp) intInp.value = morning.intention || "";
@@ -1118,21 +1216,24 @@
     const openTasks = (state.data?.tasks || []).filter((t) => !t.completed).length;
     const doneTasks = (state.data?.tasks || []).filter((t) => t.completed).length;
     const focusMin = state.data?.focus?.today_minutes || 0;
+    const targetMin = getStudyTargetMin();
     const habitsDone = (state.data?.habits || []).filter((h) => h.completed_today).length;
     const habitsTotal = (state.data?.habits || []).length;
 
     const sumEl = document.getElementById("ritual-summary");
     if (sumEl) {
+      const focusVal = targetMin > 0 ? `${focusMin}/${targetMin}m` : `${focusMin}m`;
       sumEl.innerHTML = `
         <div class="ritual-stat-box"><span class="mono">${todayEvs}</span><small>Events Today</small></div>
         <div class="ritual-stat-box"><span class="mono">${openTasks} / ${doneTasks}</span><small>Open / Done Tasks</small></div>
-        <div class="ritual-stat-box"><span class="mono">${focusMin}m</span><small>Focused Today</small></div>
+        <div class="ritual-stat-box"><span class="mono">${focusVal}</span><small>Focused Today</small></div>
         <div class="ritual-stat-box"><span class="mono">${habitsDone}/${habitsTotal}</span><small>Habits Checked</small></div>
       `;
     }
+    if (nextTab === "history") renderRitualHistory();
     document.getElementById("ritual-modal")?.classList.remove("hidden");
     if (nextTab === "morning") intInp?.focus();
-    else winInp?.focus();
+    else if (nextTab === "evening") winInp?.focus();
   }
 
   function renderInbox() {
@@ -1470,7 +1571,7 @@
       : `<div class="empty-state">No local lcup-med-studio artifacts found.</div>`;
 
     const f = state.data.focus || { today_minutes: 0, streak_days: 0, daily_bars: [], heatmap: [], sessions: [] };
-    document.getElementById("studio-focus-summary").textContent = `${f.today_minutes}m today · ${f.streak_days}-day streak`;
+    renderFocusTargetProgress();
     const maxMin = Math.max(30, ...(f.daily_bars || []).map((b) => b.minutes));
     document.getElementById("focus-bars").innerHTML = (f.daily_bars || [])
       .map((b) => {
@@ -2593,7 +2694,7 @@
     if (gLog) gLog.title = logTitle;
     if (gSub && state.data?.focus) {
       const f = state.data.focus;
-      gSub.textContent = `${f.today_minutes || 0}m focused today · ${f.streak_days || 0}d streak`;
+      gSub.textContent = formatFocusProgressText(f.today_minutes, f.streak_days, getStudyTargetMin());
     }
     const cTime = document.getElementById("pomo-compact-time");
     const cLabel = document.getElementById("pomo-compact-label");
@@ -4400,6 +4501,7 @@
       }
     });
     document.getElementById("btn-daily-ritual")?.addEventListener("click", () => openRitualModal());
+    document.getElementById("ritual-intention-pill")?.addEventListener("click", () => openRitualModal("morning"));
     document.querySelectorAll(".ritual-tab[data-ritual-tab]").forEach((btn) => {
       btn.addEventListener("click", () => openRitualModal(btn.dataset.ritualTab));
     });
@@ -4411,22 +4513,40 @@
     });
     document.getElementById("ritual-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (state.ritualTab === "history") return;
       const kind = state.ritualTab === "evening" ? "evening" : "morning";
       const intention = document.getElementById("ritual-intention-input")?.value.trim() || "";
       const winNote = document.getElementById("ritual-win-input")?.value.trim() || "";
-      if (IS_SNAPSHOT) {
-        state.data.rituals = state.data.rituals || {};
-        state.data.rituals[kind] = { kind, intention, study_target_min: state.ritualTargetMin, win_note: winNote };
-      } else {
-        state.data.rituals = await apiFetch("/api/rituals", {
-          method: "POST",
-          body: JSON.stringify({ kind, intention, study_target_min: state.ritualTargetMin, win_note: winNote }),
-        });
+      const saveBtn = document.getElementById("ritual-save-btn");
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        if (IS_SNAPSHOT) {
+          const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+          state.data.rituals = state.data.rituals || { date: todayStr, history: [] };
+          state.data.rituals[kind] = { day: todayStr, kind, intention, study_target_min: state.ritualTargetMin, win_note: winNote };
+          const hist = Array.isArray(state.data.rituals.history) ? state.data.rituals.history : [];
+          let todayEntry = hist.find((h) => h.date === todayStr);
+          if (!todayEntry) {
+            todayEntry = { date: todayStr, morning: null, evening: null };
+            hist.unshift(todayEntry);
+          }
+          todayEntry[kind] = state.data.rituals[kind];
+          state.data.rituals.history = hist;
+        } else {
+          state.data.rituals = await apiFetch("/api/rituals", {
+            method: "POST",
+            body: JSON.stringify({ kind, intention, study_target_min: state.ritualTargetMin, win_note: winNote }),
+          });
+        }
+        document.getElementById("ritual-modal")?.classList.add("hidden");
+        playSound("confirm");
+        renderRitualUI();
+        toast(kind === "morning" ? "Morning plan saved" : "Evening shutdown logged");
+      } catch (err) {
+        toast(`Could not save ritual: ${err?.message || "Server error — restart Command Center"}`);
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
       }
-      document.getElementById("ritual-modal")?.classList.add("hidden");
-      playSound("confirm");
-      renderRitualUI();
-      toast(kind === "morning" ? "Morning plan saved" : "Evening shutdown logged");
     });
 
     document.getElementById("topbar-pomo-pill")?.addEventListener("click", () => {

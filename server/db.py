@@ -854,6 +854,30 @@ class Database:
                 )
         return next((h for h in self.list_habits() if h["id"] == habit_id), None)
 
+    def list_ritual_history(self, days: int = 14) -> list[dict[str, Any]]:
+        limit_days = max(1, min(90, int(days or 14)))
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM daily_rituals
+                ORDER BY day DESC, kind ASC
+                LIMIT ?
+                """,
+                (limit_days * 2,),
+            ).fetchall()
+        grouped: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            item = dict(r)
+            day = str(item["day"])
+            if day not in grouped:
+                if len(grouped) >= limit_days:
+                    continue
+                grouped[day] = {"date": day, "morning": None, "evening": None}
+            kind = str(item["kind"])
+            if kind in ("morning", "evening"):
+                grouped[day][kind] = item
+        return list(grouped.values())
+
     def get_today_rituals(self) -> dict[str, Any]:
         today_str = datetime.now(MANILA_TZ).date().isoformat()
         with self.connect() as conn:
@@ -861,11 +885,26 @@ class Database:
                 "SELECT * FROM daily_rituals WHERE day = ?",
                 (today_str,),
             ).fetchall()
+            prev_row = conn.execute(
+                """
+                SELECT day, win_note FROM daily_rituals
+                WHERE kind = 'evening' AND day < ? AND TRIM(win_note) != ''
+                ORDER BY day DESC
+                LIMIT 1
+                """,
+                (today_str,),
+            ).fetchone()
         by_kind = {str(r["kind"]): dict(r) for r in rows}
         return {
             "date": today_str,
             "morning": by_kind.get("morning"),
             "evening": by_kind.get("evening"),
+            "yesterday_carryover": (
+                {"date": str(prev_row["day"]), "win_note": str(prev_row["win_note"])}
+                if prev_row
+                else None
+            ),
+            "history": self.list_ritual_history(14),
         }
 
     def save_ritual(

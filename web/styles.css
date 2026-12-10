@@ -2509,11 +2509,15 @@ html.is-desktop-shell #view-library .view-toolbar {
 
 .ritual-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-bottom: 12px;
 }
 .ritual-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -2521,12 +2525,103 @@ html.is-desktop-shell #view-library .view-toolbar {
   color: var(--text-muted);
   font-size: 12.5px;
   font-weight: 600;
+  line-height: 1;
   cursor: pointer;
+  white-space: nowrap;
+}
+.ritual-tab svg {
+  flex-shrink: 0;
+  display: block;
 }
 .ritual-tab.active {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
+}
+.ritual-carryover-box {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.ritual-carryover-box strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.ritual-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.ritual-history-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ritual-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.ritual-history-date {
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ritual-history-target {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ritual-history-row {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.ritual-history-row small {
+  color: var(--text-dim);
+  font-weight: 600;
+  margin-right: 5px;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.study-target-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: -4px 0 10px;
+}
+.study-target-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+.study-target-fill.is-complete {
+  background: var(--green);
+}
+.ritual-intention-pill {
+  cursor: pointer;
 }
 .ritual-summary-grid {
   display: grid;

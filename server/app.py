@@ -335,6 +335,10 @@ def create_app(
     def get_rituals_today() -> dict[str, Any]:
         return database.get_today_rituals()
 
+    @app.get("/api/rituals/history")
+    def get_rituals_history(days: int = 14) -> dict[str, Any]:
+        return {"items": database.list_ritual_history(days)}
+
     @app.post("/api/rituals")
     def save_daily_ritual(body: RitualSave) -> dict[str, Any]:
         if body.kind not in {"morning", "evening"}:

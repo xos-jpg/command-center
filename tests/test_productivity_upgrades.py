@@ -61,13 +61,28 @@ def test_habits_rituals_timeblocking_and_focus_insights(tmp_path: pathlib.Path) 
     assert patched["est_minutes"] == 60
     assert patched["scheduled_start"] == "15:30"
 
-    # 3. Daily rituals
+    # 3. Daily rituals + history + carryover
+    with db.connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO daily_rituals (day, kind, intention, study_target_min, win_note, completed_at)
+            VALUES ('2025-01-01', 'evening', '', 120, 'Finished Cardio LE1; carry over OB-GYN', '2025-01-01T21:00:00+08:00')
+            """
+        )
     r_res = client.post(
         "/api/rituals",
         json={"kind": "morning", "intention": "Master Heart Failure", "study_target_min": 180},
     )
     assert r_res.status_code == 200
-    assert r_res.json()["morning"]["intention"] == "Master Heart Failure"
+    r_json = r_res.json()
+    assert r_json["morning"]["intention"] == "Master Heart Failure"
+    assert r_json["yesterday_carryover"]["date"] == "2025-01-01"
+    assert "OB-GYN" in r_json["yesterday_carryover"]["win_note"]
+    assert len(r_json["history"]) >= 2
+
+    hist_res = client.get("/api/rituals/history?days=7")
+    assert hist_res.status_code == 200
+    assert len(hist_res.json()["items"]) >= 2
 
     # 4. Focus subject_mix & peak_hour
     f_res = client.post("/api/focus", json={"duration_min": 50, "subject_tag": "Medicine II", "mode": "pomodoro"}).json()
