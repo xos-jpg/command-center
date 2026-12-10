@@ -96,3 +96,17 @@ def test_habits_rituals_timeblocking_and_focus_insights(tmp_path: pathlib.Path) 
     boot = client.get("/api/bootstrap").json()
     assert len(boot["habits"]) == 4
     assert boot["rituals"]["morning"]["intention"] == "Master Heart Failure"
+
+
+def test_concurrent_clock_ambient_wiring() -> None:
+    html = (PROJECT_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    js = (PROJECT_ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    css = (PROJECT_ROOT / "web" / "styles.css").read_text(encoding="utf-8")
+
+    assert 'id="pomo-clock-btn"' in html
+    assert 'data-ambient="brown"' in html
+    assert 'data-ambient="rain"' in html
+    assert 'data-ambient="binaural"' in html
+    for symbol in ("setClockAmbient", "startClockAmbient", "stopClockAmbient", "_buildClockBuffer", "clockGain"):
+        assert symbol in js
+    assert ".pomo-clock-btn.active" in css

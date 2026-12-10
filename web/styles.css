@@ -2440,6 +2440,21 @@ html.is-desktop-shell #view-library .view-toolbar {
   font-weight: 600;
   box-shadow: var(--shadow-xs);
 }
+.pomo-clock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+.pomo-clock-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text, var(--text));
+  font-weight: 600;
+}
 .ambient-slider { width: 68px; margin-left: 2px; accent-color: var(--accent-fill); cursor: pointer; }
 .is-overtime .pomo-display,
 .is-overtime .goals-pomo-display { color: var(--amber); }

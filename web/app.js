@@ -106,7 +106,7 @@
     paletteItems: [],
     noteTarget: null,
     soundLevel: "normal",
-    ambient: { mode: "off", volume: 0.35 },
+    ambient: { mode: "off", volume: 0.35, clock: false },
     ritualTab: "morning",
     ritualTargetMin: 120,
     slotTargetTaskId: null,
@@ -2521,10 +2521,12 @@
     attachDrumInput(mCol, WHEEL_MINS);
   }
 
-  // Web Audio Ambient Soundscapes (Brown Noise, Rain, Binaural Hum)
+  // Web Audio Ambient Soundscapes (Brown Noise, Rain, Binaural Hum + concurrent Mechanical Clock)
   const ambientEngine = {
     nodes: [],
     masterGain: null,
+    clockNodes: [],
+    clockGain: null,
   };
 
   function loadAmbientPrefs() {
@@ -2533,11 +2535,16 @@
       if (Number.isFinite(Number(raw.volume))) state.ambient.volume = Math.max(0, Math.min(1, Number(raw.volume)));
     } catch {}
     state.ambient.mode = "off";
+    state.ambient.clock = false;
     updateAmbientUI();
   }
 
   function ambientTargetGain() {
     return Math.max(0.001, state.ambient.volume * 0.55);
+  }
+
+  function clockTargetGain() {
+    return Math.max(0.001, state.ambient.volume * 0.72);
   }
 
   function saveAmbientPrefs() {
@@ -2550,10 +2557,15 @@
     document.querySelectorAll(".pomo-ambient-btn[data-ambient]").forEach((b) => {
       b.classList.toggle("active", b.dataset.ambient === state.ambient.mode);
     });
+    const clockBtn = document.getElementById("pomo-clock-btn");
+    if (clockBtn) {
+      clockBtn.classList.toggle("active", !!state.ambient.clock);
+      clockBtn.setAttribute("aria-pressed", state.ambient.clock ? "true" : "false");
+    }
     const slider = document.getElementById("ambient-volume");
     if (slider) {
       slider.value = String(Math.round(state.ambient.volume * 100));
-      slider.classList.toggle("hidden", state.ambient.mode === "off");
+      slider.classList.toggle("hidden", state.ambient.mode === "off" && !state.ambient.clock);
     }
   }
 
@@ -2575,6 +2587,112 @@
         }
       }, Math.round(fadeSec * 1000) + 40);
     } catch {}
+  }
+
+  function stopClockAmbient(fadeSec = 0.15) {
+    const nodes = ambientEngine.clockNodes;
+    const cg = ambientEngine.clockGain;
+    ambientEngine.clockNodes = [];
+    ambientEngine.clockGain = null;
+    if (!nodes.length) return;
+    try {
+      const ctx = soundEngine.ctx;
+      if (ctx && cg) {
+        cg.gain.setTargetAtTime(0.0001, ctx.currentTime, Math.max(0.02, fadeSec / 3));
+      }
+      setTimeout(() => {
+        for (const n of nodes) {
+          try { n.stop?.(); } catch {}
+          try { n.disconnect?.(); } catch {}
+        }
+      }, Math.round(fadeSec * 1000) + 40);
+    } catch {}
+  }
+
+  function _buildClockBuffer(ctx) {
+    const sr = ctx.sampleRate;
+    const len = Math.round(sr * 2); // 2.000s loop: tick at 0.0s, tock at 1.0s (sample-accurate 60 BPM)
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+
+    const writeBeat = (startSec, fClick, fBody, fThump, fSec, ampScale) => {
+      const startIdx = Math.floor(startSec * sr);
+      const durSamples = Math.min(Math.floor(0.08 * sr), len - startIdx);
+      const secOffset = Math.floor(0.022 * sr);
+      for (let i = 0; i < durSamples; i++) {
+        const t = i / sr;
+        const click = Math.sin(2 * Math.PI * fClick * t) * Math.exp(-t / 0.0035) * 0.42;
+        const body = Math.sin(2 * Math.PI * fBody * t) * Math.exp(-t / 0.009) * 0.30;
+        const thump = Math.sin(2 * Math.PI * fThump * t) * Math.exp(-t / 0.012) * 0.18;
+        const noise = (Math.random() * 2 - 1) * Math.exp(-t / 0.0022) * 0.25;
+        let sample = click + body + thump + noise;
+        if (i >= secOffset) {
+          const ts = (i - secOffset) / sr;
+          sample += Math.sin(2 * Math.PI * fSec * ts) * Math.exp(-ts / 0.0025) * 0.11;
+        }
+        data[startIdx + i] = Math.max(-1, Math.min(1, data[startIdx + i] + sample * ampScale));
+      }
+    };
+
+    // Beat 0: Tick (crisper)
+    writeBeat(0.0, 2600, 1050, 420, 3100, 1.0);
+    // Beat 1: Tock (slightly lower & warmer)
+    writeBeat(1.0, 2150, 860, 360, 2550, 0.88);
+    return buf;
+  }
+
+  function _startClockGraph(ctx) {
+    if (!ctx || !state.ambient.clock) return;
+    stopClockAmbient(0.06);
+    try {
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.0001, ctx.currentTime);
+      cg.gain.setTargetAtTime(clockTargetGain(), ctx.currentTime, 0.08);
+      cg.connect(soundEngine.limiter || ctx.destination);
+      ambientEngine.clockGain = cg;
+
+      const src = ctx.createBufferSource();
+      src.buffer = _buildClockBuffer(ctx);
+      src.loop = true;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(3600, ctx.currentTime);
+      lp.Q.setValueAtTime(0.6, ctx.currentTime);
+
+      src.connect(lp);
+      lp.connect(cg);
+      src.start();
+      ambientEngine.clockNodes = [src, lp, cg];
+    } catch (err) {
+      console.warn("Clock ambient audio error:", err);
+    }
+  }
+
+  function startClockAmbient() {
+    stopClockAmbient(0.08);
+    if (!state.ambient.clock) return;
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      if (ctx.state !== "running") {
+        ctx.resume()
+          .then(() => _startClockGraph(ctx))
+          .catch((err) => console.warn("Clock ambient resume error:", err));
+        return;
+      }
+      _startClockGraph(ctx);
+    } catch (err) {
+      console.warn("Clock ambient audio error:", err);
+    }
+  }
+
+  function setClockAmbient(enabled) {
+    state.ambient.clock = !!enabled;
+    saveAmbientPrefs();
+    updateAmbientUI();
+    if (state.ambient.clock) startClockAmbient();
+    else stopClockAmbient(0.15);
   }
 
   function _startAmbientGraph(ctx, mode) {
@@ -3200,6 +3318,7 @@
         state.pomo.sessionTotalSeconds = nextBreakMin * 60;
         state.pomo.secondsLeft = state.pomo.sessionTotalSeconds;
         if (state.ambient.mode !== "off") stopAmbient(0.3);
+        if (state.ambient.clock) stopClockAmbient(0.3);
         startPomo();
         toast(isLong ? `Long break started (${nextBreakMin}m)` : `Break started (${nextBreakMin}m)`);
         return;
@@ -3212,6 +3331,7 @@
         state.pomo.sessionTotalSeconds = state.pomo.minutes * 60;
         state.pomo.secondsLeft = state.pomo.sessionTotalSeconds;
         if (state.ambient.mode !== "off") startAmbient(state.ambient.mode);
+        if (state.ambient.clock) startClockAmbient();
         startPomo();
         toast(`Next focus sprint started (${state.pomo.minutes}m)`);
         return;
@@ -3936,7 +4056,7 @@
     updateSoundUI();
 
     const unlockAudio = () => {
-      if (state.soundLevel === "off" && state.ambient.mode === "off") return;
+      if (state.soundLevel === "off" && state.ambient.mode === "off" && !state.ambient.clock) return;
       if (!soundEngine.ctx || soundEngine.ctx.state !== "running") {
         ensureAudioCtx();
       }
@@ -4586,11 +4706,19 @@
         setAmbientMode(btn.dataset.ambient);
       });
     });
+    document.getElementById("pomo-clock-btn")?.addEventListener("click", () => {
+      setClockAmbient(!state.ambient.clock);
+    });
     document.getElementById("ambient-volume")?.addEventListener("input", (e) => {
       state.ambient.volume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
       saveAmbientPrefs();
-      if (ambientEngine.masterGain && soundEngine.ctx) {
-        ambientEngine.masterGain.gain.setTargetAtTime(ambientTargetGain(), soundEngine.ctx.currentTime, 0.05);
+      if (soundEngine.ctx) {
+        if (ambientEngine.masterGain) {
+          ambientEngine.masterGain.gain.setTargetAtTime(ambientTargetGain(), soundEngine.ctx.currentTime, 0.05);
+        }
+        if (ambientEngine.clockGain) {
+          ambientEngine.clockGain.gain.setTargetAtTime(clockTargetGain(), soundEngine.ctx.currentTime, 0.05);
+        }
       }
     });
     document.getElementById("btn-add-habit")?.addEventListener("click", () => {
