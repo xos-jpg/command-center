@@ -2476,6 +2476,25 @@ html.is-desktop-shell #view-library .view-toolbar {
   color: var(--accent-text, var(--text));
   font-weight: 600;
 }
+.clock-style-select {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 24px 0 8px;
+  font-size: var(--text-xs);
+  border-radius: 999px;
+}
+.pomo-chime-btn {
+  height: 28px;
+  padding: 0 9px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+.pomo-chime-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text, var(--text));
+  font-weight: 600;
+}
 .ambient-slider { width: 68px; margin-left: 2px; accent-color: var(--accent-fill); cursor: pointer; }
 .is-overtime .pomo-display,
 .is-overtime .goals-pomo-display { color: var(--amber); }

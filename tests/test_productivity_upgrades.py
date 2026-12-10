@@ -104,11 +104,23 @@ def test_concurrent_clock_ambient_wiring() -> None:
     css = (PROJECT_ROOT / "web" / "styles.css").read_text(encoding="utf-8")
 
     assert 'id="pomo-clock-btn"' in html
+    assert 'id="clock-style-select"' in html
+    assert 'id="pomo-chime-btn"' in html
     assert 'data-ambient="brown"' in html
     assert 'data-ambient="rain"' in html
     assert 'data-ambient="binaural"' in html
     assert '<select id="goal-subject-input"' in html
     assert "goal-subject-datalist" not in html
-    for symbol in ("setClockAmbient", "startClockAmbient", "stopClockAmbient", "_buildClockBuffer", "clockGain"):
+    for symbol in (
+        "setClockAmbient",
+        "startClockAmbient",
+        "stopClockAmbient",
+        "_buildClockBuffer",
+        "clockGain",
+        "setClockStyle",
+        "cycleClockChime",
+        "playClockIntervalChime",
+    ):
         assert symbol in js
     assert ".pomo-clock-btn.active" in css
+    assert ".pomo-chime-btn.active" in css

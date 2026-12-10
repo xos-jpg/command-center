@@ -601,6 +601,12 @@
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
                       <span>Clock</span>
                     </button>
+                    <select id="clock-style-select" class="select-sm clock-style-select hidden" aria-label="Clock sound style" title="Clock sound style">
+                      <option value="mantel">Mantel</option>
+                      <option value="grandfather">Grandfather</option>
+                      <option value="quartz">Quartz</option>
+                    </select>
+                    <button type="button" class="pill pomo-chime-btn hidden" id="pomo-chime-btn" title="Interval time-check chime matched to clock style (click to cycle: 15m, 30m, 5m, Off)">Chime: 15m</button>
                     <input type="range" id="ambient-volume" class="ambient-slider hidden" min="0" max="100" value="35" aria-label="Ambient volume" />
                   </div>
                 </div>

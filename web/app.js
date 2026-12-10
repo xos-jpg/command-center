@@ -106,7 +106,7 @@
     paletteItems: [],
     noteTarget: null,
     soundLevel: "normal",
-    ambient: { mode: "off", volume: 0.35, clock: false },
+    ambient: { mode: "off", volume: 0.35, clock: false, clockStyle: "mantel", chimeMin: 15 },
     ritualTab: "morning",
     ritualTargetMin: 120,
     slotTargetTaskId: null,
@@ -2521,17 +2521,24 @@
   }
 
   // Web Audio Ambient Soundscapes (Brown Noise, Rain, Binaural Hum + concurrent Mechanical Clock)
+  const VALID_CLOCK_STYLES = ["mantel", "grandfather", "quartz"];
+  const CLOCK_CHIME_STEPS = [15, 30, 5, 0];
+
   const ambientEngine = {
     nodes: [],
     masterGain: null,
     clockNodes: [],
     clockGain: null,
+    chimeTimer: null,
+    lastChimeBucket: -1,
   };
 
   function loadAmbientPrefs() {
     try {
       const raw = JSON.parse(localStorage.getItem(AMBIENT_PREFS_KEY) || "{}");
       if (Number.isFinite(Number(raw.volume))) state.ambient.volume = Math.max(0, Math.min(1, Number(raw.volume)));
+      if (VALID_CLOCK_STYLES.includes(raw.clockStyle)) state.ambient.clockStyle = raw.clockStyle;
+      if (CLOCK_CHIME_STEPS.includes(Number(raw.chimeMin))) state.ambient.chimeMin = Number(raw.chimeMin);
     } catch {}
     state.ambient.mode = "off";
     state.ambient.clock = false;
@@ -2543,7 +2550,8 @@
   }
 
   function clockTargetGain() {
-    return Math.max(0.001, state.ambient.volume * 0.95);
+    const styleScale = state.ambient.clockStyle === "grandfather" ? 1.15 : state.ambient.clockStyle === "quartz" ? 0.85 : 0.95;
+    return Math.max(0.001, state.ambient.volume * styleScale);
   }
 
   function saveAmbientPrefs() {
@@ -2556,15 +2564,28 @@
     document.querySelectorAll(".pomo-ambient-btn[data-ambient]").forEach((b) => {
       b.classList.toggle("active", b.dataset.ambient === state.ambient.mode);
     });
+    const clockOn = !!state.ambient.clock;
     const clockBtn = document.getElementById("pomo-clock-btn");
     if (clockBtn) {
-      clockBtn.classList.toggle("active", !!state.ambient.clock);
-      clockBtn.setAttribute("aria-pressed", state.ambient.clock ? "true" : "false");
+      clockBtn.classList.toggle("active", clockOn);
+      clockBtn.setAttribute("aria-pressed", clockOn ? "true" : "false");
+    }
+    const styleSel = document.getElementById("clock-style-select");
+    if (styleSel) {
+      styleSel.value = state.ambient.clockStyle || "mantel";
+      styleSel.classList.toggle("hidden", !clockOn);
+    }
+    const chimeBtn = document.getElementById("pomo-chime-btn");
+    if (chimeBtn) {
+      const m = Number(state.ambient.chimeMin) || 0;
+      chimeBtn.textContent = m > 0 ? `Chime: ${m}m` : "Chime: Off";
+      chimeBtn.classList.toggle("active", clockOn && m > 0);
+      chimeBtn.classList.toggle("hidden", !clockOn);
     }
     const slider = document.getElementById("ambient-volume");
     if (slider) {
       slider.value = String(Math.round(state.ambient.volume * 100));
-      slider.classList.toggle("hidden", state.ambient.mode === "off" && !state.ambient.clock);
+      slider.classList.toggle("hidden", state.ambient.mode === "off" && !clockOn);
     }
   }
 
@@ -2588,7 +2609,99 @@
     } catch {}
   }
 
+  function stopClockChimeLoop() {
+    if (ambientEngine.chimeTimer) {
+      clearInterval(ambientEngine.chimeTimer);
+      ambientEngine.chimeTimer = null;
+    }
+  }
+
+  function playClockIntervalChime(style = state.ambient.clockStyle || "mantel") {
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const run = () => {
+        const now = ctx.currentTime + 0.01;
+        const baseVol = Math.max(0.025, state.ambient.volume * 0.42);
+        const dest = soundEngine.limiter || ctx.destination;
+
+        const playBellNote = (freq, start, dur, vol, partialRatio, partialAmt, lpFreq) => {
+          const lp = ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(lpFreq, start);
+          lp.connect(dest);
+
+          const osc1 = ctx.createOscillator();
+          const g1 = ctx.createGain();
+          osc1.type = "sine";
+          osc1.frequency.setValueAtTime(freq, start);
+          g1.gain.setValueAtTime(0.0001, start);
+          g1.gain.linearRampToValueAtTime(vol, start + 0.012);
+          g1.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          osc1.connect(g1);
+          g1.connect(lp);
+          osc1.start(start);
+          osc1.stop(start + dur + 0.04);
+
+          if (partialAmt > 0) {
+            const osc2 = ctx.createOscillator();
+            const g2 = ctx.createGain();
+            osc2.type = "sine";
+            osc2.frequency.setValueAtTime(freq * partialRatio, start);
+            g2.gain.setValueAtTime(0.0001, start);
+            g2.gain.linearRampToValueAtTime(vol * partialAmt, start + 0.008);
+            g2.gain.exponentialRampToValueAtTime(0.0001, start + dur * 0.48);
+            osc2.connect(g2);
+            g2.connect(lp);
+            osc2.start(start);
+            osc2.stop(start + dur * 0.52);
+          }
+        };
+
+        if (style === "grandfather") {
+          // Deep longcase tubular gong: stately G3 -> C3
+          playBellNote(196.0, now, 1.8, baseVol * 0.95, 2.756, 0.22, 1300);
+          playBellNote(130.81, now + 0.56, 2.5, baseVol * 1.05, 2.0, 0.25, 1100);
+        } else if (style === "quartz") {
+          // Crisp, minimal studio double-pip: A5 -> D6
+          playBellNote(880.0, now, 0.11, baseVol * 0.55, 2.0, 0.08, 3600);
+          playBellNote(1174.66, now + 0.13, 0.16, baseVol * 0.62, 2.0, 0.08, 3800);
+        } else {
+          // Warm brass mantel chime: Westminster-style E5 -> C5
+          playBellNote(659.25, now, 1.15, baseVol * 0.72, 2.0, 0.18, 2800);
+          playBellNote(523.25, now + 0.38, 1.55, baseVol * 0.80, 2.0, 0.16, 2600);
+        }
+      };
+
+      if (ctx.state !== "running") {
+        ctx.resume().then(run).catch(() => {});
+      } else {
+        run();
+      }
+    } catch (err) {
+      console.warn("Clock chime audio error:", err);
+    }
+  }
+
+  function startClockChimeLoop() {
+    stopClockChimeLoop();
+    if (!state.ambient.clock || !state.ambient.chimeMin) return;
+    ambientEngine.lastChimeBucket = Math.floor(Date.now() / 60000);
+    ambientEngine.chimeTimer = setInterval(() => {
+      if (!state.ambient.clock || !state.ambient.chimeMin) return;
+      const now = new Date();
+      const minuteBucket = Math.floor(now.getTime() / 60000);
+      const mins = now.getMinutes();
+      const secs = now.getSeconds();
+      if (secs <= 3 && mins % state.ambient.chimeMin === 0 && minuteBucket !== ambientEngine.lastChimeBucket) {
+        ambientEngine.lastChimeBucket = minuteBucket;
+        playClockIntervalChime(state.ambient.clockStyle);
+      }
+    }, 1000);
+  }
+
   function stopClockAmbient(fadeSec = 0.15) {
+    stopClockChimeLoop();
     const nodes = ambientEngine.clockNodes;
     const cg = ambientEngine.clockGain;
     ambientEngine.clockNodes = [];
@@ -2608,13 +2721,13 @@
     } catch {}
   }
 
-  function _buildClockBuffer(ctx) {
+  function _buildClockBuffer(ctx, style = "mantel") {
     const sr = ctx.sampleRate;
     const len = Math.round(sr * 8); // 8.000s loop (4 organic tick-tock pairs at sample-accurate 60 BPM)
     const buf = ctx.createBuffer(1, len, sr);
     const data = buf.getChannelData(0);
 
-    // 2-pole constant-skirt bandpass resonator for realistic dry wood/brass escapement transients
+    // 2-pole constant-skirt bandpass resonator for realistic dry wood/brass/plastic clock transients
     const makeBandpass = (fc, q) => {
       const w0 = (2 * Math.PI * fc) / sr;
       const alpha = Math.sin(w0) / (2 * q);
@@ -2634,38 +2747,73 @@
 
     const writeBeat = (startSec, isTick) => {
       const startIdx = Math.floor(startSec * sr);
-      const durSamples = Math.min(Math.floor(0.055 * sr), len - startIdx);
+      const durSamples = Math.min(Math.floor(0.075 * sr), len - startIdx);
       const jitter = 1 + (Math.random() * 0.05 - 0.025);
-      const ampVar = (isTick ? 1.0 : 0.86) * (1 + (Math.random() * 0.06 - 0.03));
+      const dir = isTick ? 1 : -1;
 
-      // Anchor escapement: (1) brass tooth snap, (2) wooden case knock, (3) low body, (4) pallet-lock recoil click
+      if (style === "grandfather") {
+        // Deep hollow mahogany cabinet pendulum knock + heavy brass anchor
+        const ampVar = (isTick ? 1.0 : 0.88) * (1 + (Math.random() * 0.05 - 0.025));
+        const bpSnap = makeBandpass((isTick ? 1720 : 1360) * jitter, 2.0);
+        const bpWood = makeBandpass((isTick ? 620 : 490) * jitter, 2.1);
+        const bpBody = makeBandpass((isTick ? 235 : 195) * jitter, 1.5);
+        const bpLock = makeBandpass((isTick ? 2150 : 1750) * jitter, 2.2);
+        const lockOffset = Math.floor((isTick ? 0.023 : 0.026) * sr);
+
+        for (let i = 0; i < durSamples; i++) {
+          const t = i / sr;
+          const exciteSnap = ((i < 4 ? dir * 0.7 : 0) + (Math.random() * 2 - 1) * 0.85) * Math.exp(-t / 0.0014);
+          const exciteWood = ((i < 10 ? dir * 0.85 : 0) + (Math.random() * 2 - 1) * 0.65) * Math.exp(-t / 0.0052);
+          const exciteBody = (i < 14 ? dir * 0.75 : 0) * Math.exp(-t / 0.0085);
+          let sample = bpSnap(exciteSnap) * 0.75 + bpWood(exciteWood) * 1.25 + bpBody(exciteBody) * 0.95;
+          if (i >= lockOffset) {
+            const tl = (i - lockOffset) / sr;
+            const exciteLock = ((i - lockOffset < 3 ? -dir * 0.45 : 0) + (Math.random() * 2 - 1) * 0.7) * Math.exp(-tl / 0.0013);
+            sample += bpLock(exciteLock) * 0.22;
+          }
+          data[startIdx + i] = Math.max(-1, Math.min(1, data[startIdx + i] + sample * ampVar));
+        }
+        return;
+      }
+
+      if (style === "quartz") {
+        // Uniform crisp plastic/stepper wall-clock click (minimal asymmetry, no recoil)
+        const ampVar = (isTick ? 1.0 : 0.96) * (1 + (Math.random() * 0.03 - 0.015));
+        const bpClick = makeBandpass(2950 * jitter, 2.8);
+        const bpCase = makeBandpass(1450 * jitter, 1.8);
+        for (let i = 0; i < durSamples; i++) {
+          const t = i / sr;
+          const exciteClick = ((i < 2 ? 0.95 : 0) + (Math.random() * 2 - 1)) * Math.exp(-t / 0.00075);
+          const exciteCase = ((i < 4 ? 0.5 : 0) + (Math.random() * 2 - 1) * 0.5) * Math.exp(-t / 0.0015);
+          const sample = bpClick(exciteClick) * 1.35 + bpCase(exciteCase) * 0.65;
+          data[startIdx + i] = Math.max(-1, Math.min(1, data[startIdx + i] + sample * ampVar));
+        }
+        return;
+      }
+
+      // Default: "mantel" — warm wooden mantel anchor escapement
+      const ampVar = (isTick ? 1.0 : 0.86) * (1 + (Math.random() * 0.06 - 0.03));
       const bpSnap = makeBandpass((isTick ? 3450 : 2600) * jitter, 2.3);
       const bpWood = makeBandpass((isTick ? 1120 : 860) * jitter, 1.7);
       const bpBody = makeBandpass((isTick ? 350 : 290) * jitter, 1.2);
       const bpLock = makeBandpass((isTick ? 4250 : 3350) * jitter, 2.6);
-
       const lockOffset = Math.floor((isTick ? 0.0135 : 0.015) * sr);
-      const dir = isTick ? 1 : -1;
 
       for (let i = 0; i < durSamples; i++) {
         const t = i / sr;
-        // Ultra-short impulse excitation (noise + crisp initial transient, zero sine beeps)
         const exciteSnap = ((i < 3 ? dir * 0.9 : 0) + (Math.random() * 2 - 1)) * Math.exp(-t / 0.00095);
         const exciteWood = ((i < 6 ? dir * 0.65 : 0) + (Math.random() * 2 - 1) * 0.7) * Math.exp(-t / 0.0024);
         const exciteBody = (i < 10 ? dir * 0.5 : 0) * Math.exp(-t / 0.0032);
-
         let sample =
           bpSnap(exciteSnap) * 1.45 +
           bpWood(exciteWood) * 0.95 +
           bpBody(exciteBody) * 0.55;
 
-        // Subtle secondary mechanical pallet-lock micro-click (~14ms later)
         if (i >= lockOffset) {
           const tl = (i - lockOffset) / sr;
           const exciteLock = ((i - lockOffset < 2 ? -dir * 0.6 : 0) + (Math.random() * 2 - 1)) * Math.exp(-tl / 0.0008);
           sample += bpLock(exciteLock) * 0.24;
         }
-
         data[startIdx + i] = Math.max(-1, Math.min(1, data[startIdx + i] + sample * ampVar));
       }
     };
@@ -2680,6 +2828,7 @@
     if (!ctx || !state.ambient.clock) return;
     stopClockAmbient(0.06);
     try {
+      const style = state.ambient.clockStyle || "mantel";
       const cg = ctx.createGain();
       cg.gain.setValueAtTime(0.0001, ctx.currentTime);
       cg.gain.setTargetAtTime(clockTargetGain(), ctx.currentTime, 0.08);
@@ -2687,17 +2836,17 @@
       ambientEngine.clockGain = cg;
 
       const src = ctx.createBufferSource();
-      src.buffer = _buildClockBuffer(ctx);
+      src.buffer = _buildClockBuffer(ctx, style);
       src.loop = true;
 
       const hp = ctx.createBiquadFilter();
       hp.type = "highpass";
-      hp.frequency.setValueAtTime(200, ctx.currentTime);
+      hp.frequency.setValueAtTime(style === "grandfather" ? 90 : style === "quartz" ? 320 : 200, ctx.currentTime);
       hp.Q.setValueAtTime(0.7, ctx.currentTime);
 
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(5200, ctx.currentTime);
+      lp.frequency.setValueAtTime(style === "grandfather" ? 2600 : style === "quartz" ? 6200 : 5200, ctx.currentTime);
       lp.Q.setValueAtTime(0.65, ctx.currentTime);
 
       src.connect(hp);
@@ -2705,6 +2854,7 @@
       lp.connect(cg);
       src.start();
       ambientEngine.clockNodes = [src, hp, lp, cg];
+      startClockChimeLoop();
     } catch (err) {
       console.warn("Clock ambient audio error:", err);
     }
@@ -2734,6 +2884,32 @@
     updateAmbientUI();
     if (state.ambient.clock) startClockAmbient();
     else stopClockAmbient(0.15);
+  }
+
+  function setClockStyle(style) {
+    if (!VALID_CLOCK_STYLES.includes(style)) return;
+    state.ambient.clockStyle = style;
+    saveAmbientPrefs();
+    updateAmbientUI();
+    if (state.ambient.clock) startClockAmbient();
+  }
+
+  function cycleClockChime() {
+    const idx = CLOCK_CHIME_STEPS.indexOf(Number(state.ambient.chimeMin));
+    const next = CLOCK_CHIME_STEPS[(idx + 1) % CLOCK_CHIME_STEPS.length];
+    state.ambient.chimeMin = next;
+    saveAmbientPrefs();
+    updateAmbientUI();
+    if (state.ambient.clock) {
+      if (next > 0) {
+        startClockChimeLoop();
+        playClockIntervalChime(state.ambient.clockStyle);
+        toast(`Interval chime every ${next}m (${state.ambient.clockStyle})`);
+      } else {
+        stopClockChimeLoop();
+        toast("Interval chime off");
+      }
+    }
   }
 
   function _startAmbientGraph(ctx, mode) {
@@ -4749,6 +4925,12 @@
     });
     document.getElementById("pomo-clock-btn")?.addEventListener("click", () => {
       setClockAmbient(!state.ambient.clock);
+    });
+    document.getElementById("clock-style-select")?.addEventListener("change", (e) => {
+      setClockStyle(e.target.value);
+    });
+    document.getElementById("pomo-chime-btn")?.addEventListener("click", () => {
+      cycleClockChime();
     });
     document.getElementById("ambient-volume")?.addEventListener("input", (e) => {
       state.ambient.volume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
