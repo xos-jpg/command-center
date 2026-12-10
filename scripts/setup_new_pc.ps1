@@ -75,12 +75,18 @@ if (-not $SkipShortcut) {
     try {
         $DesktopDir = [Environment]::GetFolderPath("Desktop")
         $ShortcutPath = Join-Path $DesktopDir "Command Center.lnk"
+        $VenvPythonw = Join-Path $VenvDir "Scripts\pythonw.exe"
+        $ShortcutTarget = if (Test-Path $VenvPythonw) { $VenvPythonw } else { $VenvPython }
         $WshShell = New-Object -ComObject WScript.Shell
         $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
-        $Shortcut.TargetPath = "powershell.exe"
-        $Shortcut.Arguments = "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ProjectRoot\scripts\start_command_center.ps1`""
+        $existingIcon = $Shortcut.IconLocation
+        $Shortcut.TargetPath = $ShortcutTarget
+        $Shortcut.Arguments = "-m server.launcher"
         $Shortcut.WorkingDirectory = $ProjectRoot
-        $Shortcut.Description = "Personal Command Center (auto-syncs on open & close)"
+        $Shortcut.Description = "Personal Command Center (silent launcher; auto-syncs on open & close)"
+        if ([string]::IsNullOrWhiteSpace($existingIcon) -or $existingIcon -eq ",0") {
+            $Shortcut.IconLocation = "%SystemRoot%\System32\SHELL32.dll,17"
+        }
         $Shortcut.Save()
         Write-Host "[OK] Created Desktop shortcut: $ShortcutPath" -ForegroundColor Green
     } catch {

@@ -568,12 +568,13 @@ def _trigger_background_push() -> None:
         return
     log_path = PROJECT_ROOT / "data" / "autosync.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     try:
         with log_path.open("a", encoding="utf-8") as log_fh:
             subprocess.Popen(
                 [str(python_exe), str(sync_script), "--push-state", "--only-if-changed"],
                 cwd=str(PROJECT_ROOT),
+                stdin=subprocess.DEVNULL,
                 stdout=log_fh,
                 stderr=log_fh,
                 creationflags=flags,
