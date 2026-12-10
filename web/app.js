@@ -807,13 +807,12 @@
   function populateSelects() {
     const names = getAvailableSubjectNames();
     const opts = names.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
-    for (const id of ["pomo-subject-select", "goals-pomo-subject-select", "m-task-subject", "m-dl-subject"]) {
+    for (const id of ["pomo-subject-select", "goals-pomo-subject-select", "goal-subject-input", "m-task-subject", "m-dl-subject"]) {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = opts;
-    }
-    const dl = document.getElementById("goal-subject-datalist");
-    if (dl) {
-      dl.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+      if (!el) continue;
+      const prev = el.value;
+      el.innerHTML = opts;
+      if (prev && names.includes(prev)) el.value = prev;
     }
     syncPomoSubjectSelects();
     populatePomoTaskSelects();
@@ -1766,11 +1765,11 @@
   });
 
   const GOAL_PLAYBOOK_HINTS = {
-    exam_70_30: "70% QBank (hide keys, commit, distractor autopsy) + 30% Rapid Review cover-recall. Red-mark misses only (<=10%).",
-    night_before: "Repetition Ledger + latest Batch QBank first -> targeted Rapid Review callouts/tables -> re-test misses to 100%.",
-    lecture_trans: "15m Pre-Read skim (no highlighting) -> 1 active cover-recall pass + margin questions -> 20m weekend re-test.",
-    sgd_case: "Attempt guide questions & differentials spoiler-free before peeking -> check rationales & CPG anchors.",
-    none: "Creates an empty goal so you can add custom itemized tasks manually.",
+    exam_70_30: "Auto-checklist (5 steps): 70% QBank (hide keys, commit, distractor autopsy) + 30% Rapid Review cover-recall. Red-mark misses only (≤10%).",
+    night_before: "Auto-checklist (3 steps): Repetition Ledger + latest Batch QBank first → targeted Rapid Review callouts/tables → re-test misses to 100%.",
+    lecture_trans: "Auto-checklist (3 steps): 15m Pre-Read skim (no highlighting) → 1 active cover-recall pass + margin questions → 20m weekend re-test.",
+    sgd_case: "Auto-checklist (3 steps): Attempt guide questions & differentials spoiler-free before peeking → check rationales & CPG anchors.",
+    none: "Creates a blank goal so you can add custom itemized tasks manually.",
   };
 
   function syncGoalPlaybookHint() {

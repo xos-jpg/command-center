@@ -107,6 +107,8 @@ def test_concurrent_clock_ambient_wiring() -> None:
     assert 'data-ambient="brown"' in html
     assert 'data-ambient="rain"' in html
     assert 'data-ambient="binaural"' in html
+    assert '<select id="goal-subject-input"' in html
+    assert "goal-subject-datalist" not in html
     for symbol in ("setClockAmbient", "startClockAmbient", "stopClockAmbient", "_buildClockBuffer", "clockGain"):
         assert symbol in js
     assert ".pomo-clock-btn.active" in css
