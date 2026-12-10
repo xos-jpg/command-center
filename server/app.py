@@ -189,16 +189,35 @@ def create_app(
     def get_goals() -> list[dict[str, Any]]:
         return database.list_goals()
 
+    @app.get("/api/goals/playbooks")
+    def get_goal_playbooks() -> list[dict[str, str]]:
+        from collector.goal_deriver import STUDY_PLAYBOOKS
+
+        return STUDY_PLAYBOOKS
+
     @app.post("/api/goals")
     def add_goal(body: dict[str, Any]) -> dict[str, Any]:
+        from collector.goal_deriver import build_playbook_tasks
+
         title = str(body.get("title") or "").strip()
         if not title:
             raise HTTPException(status_code=400, detail="Goal title is required")
+        subject_tag = str(body.get("subject_tag") or "General")
+        playbook = str(body.get("playbook") or "none").strip()
+        custom_tasks = [str(t).strip() for t in (body.get("tasks") or []) if str(t).strip()]
+        playbook_tasks = build_playbook_tasks(playbook, title, subject_tag) if playbook and playbook != "none" else []
+        seen: set[str] = set()
+        merged_tasks: list[str] = []
+        for task_text in [*playbook_tasks, *custom_tasks]:
+            low = task_text.lower()
+            if low not in seen:
+                seen.add(low)
+                merged_tasks.append(task_text)
         return database.create_goal(
             title=title,
-            subject_tag=str(body.get("subject_tag") or "General"),
+            subject_tag=subject_tag,
             target_iso=str(body.get("target_iso") or ""),
-            tasks=[str(t) for t in (body.get("tasks") or []) if str(t).strip()],
+            tasks=merged_tasks,
         )
 
     @app.post("/api/goals/derive")

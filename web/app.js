@@ -1765,12 +1765,30 @@
     }
   });
 
+  const GOAL_PLAYBOOK_HINTS = {
+    exam_70_30: "70% QBank (hide keys, commit, distractor autopsy) + 30% Rapid Review cover-recall. Red-mark misses only (<=10%).",
+    night_before: "Repetition Ledger + latest Batch QBank first -> targeted Rapid Review callouts/tables -> re-test misses to 100%.",
+    lecture_trans: "15m Pre-Read skim (no highlighting) -> 1 active cover-recall pass + margin questions -> 20m weekend re-test.",
+    sgd_case: "Attempt guide questions & differentials spoiler-free before peeking -> check rationales & CPG anchors.",
+    none: "Creates an empty goal so you can add custom itemized tasks manually.",
+  };
+
+  function syncGoalPlaybookHint() {
+    const sel = document.getElementById("goal-playbook-input");
+    const hint = document.getElementById("goal-playbook-hint");
+    if (!sel || !hint) return;
+    hint.textContent = GOAL_PLAYBOOK_HINTS[sel.value] || GOAL_PLAYBOOK_HINTS.none;
+  }
+
+  document.getElementById("goal-playbook-input")?.addEventListener("change", syncGoalPlaybookHint);
+
   document.getElementById("goal-create-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (IS_SNAPSHOT) return toast("Saving goals requires the local server");
     const titleEl = document.getElementById("goal-title-input");
     const subjEl = document.getElementById("goal-subject-input");
     const targetEl = document.getElementById("goal-target-input");
+    const playbookEl = document.getElementById("goal-playbook-input");
     const title = titleEl?.value.trim();
     if (!title) return;
     try {
@@ -1781,6 +1799,7 @@
           title,
           subject_tag: subjEl?.value.trim() || "General",
           target_iso: targetEl?.value || "",
+          playbook: playbookEl?.value || "none",
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1793,7 +1812,7 @@
       renderGoals();
       populatePomoTaskSelects();
       renderPomoUI();
-      toast("Goal saved");
+      toast(created.total_tasks ? `Goal saved with ${created.total_tasks} playbook steps` : "Goal saved");
     } catch (err) {
       toast(`Failed to save goal: ${err.message}`);
     }

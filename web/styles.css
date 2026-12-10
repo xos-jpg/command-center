@@ -1983,13 +1983,24 @@ html.is-desktop-shell #view-library .view-toolbar {
   color: var(--text);
   font-size: var(--text-sm);
 }
-.goal-create-form input[type="date"] {
+.goal-create-form input[type="date"],
+.goal-create-form select {
   padding: var(--space-2) 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
   font-size: var(--text-sm);
+}
+.goal-create-form select {
+  flex: 1 1 210px;
+  min-width: 180px;
+}
+.goal-playbook-hint {
+  margin: -10px 0 16px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: 1.4;
 }
 .goals-grid {
   display: grid;

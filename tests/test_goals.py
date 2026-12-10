@@ -83,7 +83,9 @@ def test_deterministic_derivation_idempotent(tmp_path: Path) -> None:
     goals = db.list_goals()
     assert len(goals) == 2
     surg_goal = next(g for g in goals if g["source_type"] == "deadline")
-    assert surg_goal["total_tasks"] == 3
+    assert surg_goal["total_tasks"] == 5
+    assert any("Repetition Ledger" in t["title"] for t in surg_goal["tasks"])
+    assert any("Distractor Autopsy" in t["title"] for t in surg_goal["tasks"])
 
     # Mark first task done and re-derive; completion state must be preserved
     first_task = surg_goal["tasks"][0]
@@ -93,7 +95,7 @@ def test_deterministic_derivation_idempotent(tmp_path: Path) -> None:
     goals_after = db.list_goals()
     surg_after = next(g for g in goals_after if g["source_type"] == "deadline")
     assert surg_after["completed_tasks"] == 1
-    assert surg_after["total_tasks"] == 3
+    assert surg_after["total_tasks"] == 5
 
 
 def test_goals_api_endpoints(tmp_path: Path) -> None:
@@ -128,3 +130,38 @@ def test_goals_api_endpoints(tmp_path: Path) -> None:
     res_del = client.delete(f"/api/goals/{gid}")
     assert res_del.status_code == 200
     assert res_del.json()["deleted"] is True
+
+
+def test_goal_playbooks_api_and_expansion(tmp_path: Path) -> None:
+    db = Database(tmp_path / "cc.db")
+    app = create_app(db=db)
+    client = TestClient(app)
+
+    pb_res = client.get("/api/goals/playbooks")
+    assert pb_res.status_code == 200
+    pb_ids = {p["id"] for p in pb_res.json()}
+    assert {"exam_70_30", "night_before", "lecture_trans", "sgd_case", "none"}.issubset(pb_ids)
+
+    res_exam = client.post(
+        "/api/goals",
+        json={"title": "ResMed Finals", "subject_tag": "ResMed", "playbook": "exam_70_30"},
+    )
+    assert res_exam.status_code == 200
+    exam_goal = res_exam.json()
+    assert exam_goal["total_tasks"] == 5
+    assert any("70%" in t["title"] for t in exam_goal["tasks"])
+    assert any("Rapid Review" in t["title"] for t in exam_goal["tasks"])
+
+    res_blitz = client.post(
+        "/api/goals",
+        json={"title": "ResMed Finals Blitz", "subject_tag": "ResMed", "playbook": "night_before"},
+    )
+    assert res_blitz.status_code == 200
+    assert res_blitz.json()["total_tasks"] == 3
+
+    res_blank = client.post(
+        "/api/goals",
+        json={"title": "Custom Admin Goal", "subject_tag": "General", "playbook": "none"},
+    )
+    assert res_blank.status_code == 200
+    assert res_blank.json()["total_tasks"] == 0

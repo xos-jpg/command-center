@@ -616,9 +616,17 @@
                   <input type="text" id="goal-title-input" placeholder="New goal title (e.g., Master Cardiology LE2)" required />
                   <input type="text" id="goal-subject-input" list="goal-subject-datalist" placeholder="Subject (e.g., IM, Surgery)" value="General" />
                   <datalist id="goal-subject-datalist"></datalist>
+                  <select id="goal-playbook-input" aria-label="Study Playbook">
+                    <option value="exam_70_30" selected>Exam Prep (70/30 QBank + Rapid Review)</option>
+                    <option value="night_before">Night-Before Blitz (3–4h Triage)</option>
+                    <option value="lecture_trans">Lecture Trans (Active Single-Pass)</option>
+                    <option value="sgd_case">SGD Case (Spoiler-Free)</option>
+                    <option value="none">Blank Goal (No Template)</option>
+                  </select>
                   <input type="date" id="goal-target-input" />
                   <button type="submit" class="btn secondary sm">+ Add Goal</button>
                 </form>
+                <p id="goal-playbook-hint" class="goal-playbook-hint">70% QBank (hide keys, commit, distractor autopsy) + 30% Rapid Review cover-recall. Red-mark misses only (&le;10%).</p>
                 <div id="goals-list" class="goals-grid"></div>
               </section>
             </div>
