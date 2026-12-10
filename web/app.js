@@ -2543,7 +2543,7 @@
   }
 
   function clockTargetGain() {
-    return Math.max(0.001, state.ambient.volume * 0.72);
+    return Math.max(0.001, state.ambient.volume * 0.95);
   }
 
   function saveAmbientPrefs() {
@@ -2610,33 +2610,69 @@
 
   function _buildClockBuffer(ctx) {
     const sr = ctx.sampleRate;
-    const len = Math.round(sr * 2); // 2.000s loop: tick at 0.0s, tock at 1.0s (sample-accurate 60 BPM)
+    const len = Math.round(sr * 8); // 8.000s loop (4 organic tick-tock pairs at sample-accurate 60 BPM)
     const buf = ctx.createBuffer(1, len, sr);
     const data = buf.getChannelData(0);
 
-    const writeBeat = (startSec, fClick, fBody, fThump, fSec, ampScale) => {
+    // 2-pole constant-skirt bandpass resonator for realistic dry wood/brass escapement transients
+    const makeBandpass = (fc, q) => {
+      const w0 = (2 * Math.PI * fc) / sr;
+      const alpha = Math.sin(w0) / (2 * q);
+      const b0 = alpha;
+      const b2 = -alpha;
+      const a0 = 1 + alpha;
+      const a1 = -2 * Math.cos(w0);
+      const a2 = 1 - alpha;
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      return (x) => {
+        const y = (b0 * x + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+        x2 = x1; x1 = x;
+        y2 = y1; y1 = y;
+        return y;
+      };
+    };
+
+    const writeBeat = (startSec, isTick) => {
       const startIdx = Math.floor(startSec * sr);
-      const durSamples = Math.min(Math.floor(0.08 * sr), len - startIdx);
-      const secOffset = Math.floor(0.022 * sr);
+      const durSamples = Math.min(Math.floor(0.055 * sr), len - startIdx);
+      const jitter = 1 + (Math.random() * 0.05 - 0.025);
+      const ampVar = (isTick ? 1.0 : 0.86) * (1 + (Math.random() * 0.06 - 0.03));
+
+      // Anchor escapement: (1) brass tooth snap, (2) wooden case knock, (3) low body, (4) pallet-lock recoil click
+      const bpSnap = makeBandpass((isTick ? 3450 : 2600) * jitter, 2.3);
+      const bpWood = makeBandpass((isTick ? 1120 : 860) * jitter, 1.7);
+      const bpBody = makeBandpass((isTick ? 350 : 290) * jitter, 1.2);
+      const bpLock = makeBandpass((isTick ? 4250 : 3350) * jitter, 2.6);
+
+      const lockOffset = Math.floor((isTick ? 0.0135 : 0.015) * sr);
+      const dir = isTick ? 1 : -1;
+
       for (let i = 0; i < durSamples; i++) {
         const t = i / sr;
-        const click = Math.sin(2 * Math.PI * fClick * t) * Math.exp(-t / 0.0035) * 0.42;
-        const body = Math.sin(2 * Math.PI * fBody * t) * Math.exp(-t / 0.009) * 0.30;
-        const thump = Math.sin(2 * Math.PI * fThump * t) * Math.exp(-t / 0.012) * 0.18;
-        const noise = (Math.random() * 2 - 1) * Math.exp(-t / 0.0022) * 0.25;
-        let sample = click + body + thump + noise;
-        if (i >= secOffset) {
-          const ts = (i - secOffset) / sr;
-          sample += Math.sin(2 * Math.PI * fSec * ts) * Math.exp(-ts / 0.0025) * 0.11;
+        // Ultra-short impulse excitation (noise + crisp initial transient, zero sine beeps)
+        const exciteSnap = ((i < 3 ? dir * 0.9 : 0) + (Math.random() * 2 - 1)) * Math.exp(-t / 0.00095);
+        const exciteWood = ((i < 6 ? dir * 0.65 : 0) + (Math.random() * 2 - 1) * 0.7) * Math.exp(-t / 0.0024);
+        const exciteBody = (i < 10 ? dir * 0.5 : 0) * Math.exp(-t / 0.0032);
+
+        let sample =
+          bpSnap(exciteSnap) * 1.45 +
+          bpWood(exciteWood) * 0.95 +
+          bpBody(exciteBody) * 0.55;
+
+        // Subtle secondary mechanical pallet-lock micro-click (~14ms later)
+        if (i >= lockOffset) {
+          const tl = (i - lockOffset) / sr;
+          const exciteLock = ((i - lockOffset < 2 ? -dir * 0.6 : 0) + (Math.random() * 2 - 1)) * Math.exp(-tl / 0.0008);
+          sample += bpLock(exciteLock) * 0.24;
         }
-        data[startIdx + i] = Math.max(-1, Math.min(1, data[startIdx + i] + sample * ampScale));
+
+        data[startIdx + i] = Math.max(-1, Math.min(1, data[startIdx + i] + sample * ampVar));
       }
     };
 
-    // Beat 0: Tick (crisper)
-    writeBeat(0.0, 2600, 1050, 420, 3100, 1.0);
-    // Beat 1: Tock (slightly lower & warmer)
-    writeBeat(1.0, 2150, 860, 360, 2550, 0.88);
+    for (let sec = 0; sec < 8; sec++) {
+      writeBeat(sec, sec % 2 === 0);
+    }
     return buf;
   }
 
@@ -2654,15 +2690,21 @@
       src.buffer = _buildClockBuffer(ctx);
       src.loop = true;
 
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(200, ctx.currentTime);
+      hp.Q.setValueAtTime(0.7, ctx.currentTime);
+
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(3600, ctx.currentTime);
-      lp.Q.setValueAtTime(0.6, ctx.currentTime);
+      lp.frequency.setValueAtTime(5200, ctx.currentTime);
+      lp.Q.setValueAtTime(0.65, ctx.currentTime);
 
-      src.connect(lp);
+      src.connect(hp);
+      hp.connect(lp);
       lp.connect(cg);
       src.start();
-      ambientEngine.clockNodes = [src, lp, cg];
+      ambientEngine.clockNodes = [src, hp, lp, cg];
     } catch (err) {
       console.warn("Clock ambient audio error:", err);
     }
