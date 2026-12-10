@@ -2558,13 +2558,10 @@
     } catch {}
   }
 
-  function startAmbient(mode) {
-    stopAmbient(0.15);
-    if (!mode || mode === "off") return;
+  function _startAmbientGraph(ctx, mode) {
+    if (!ctx || state.ambient.mode !== mode) return;
+    stopAmbient(0.08);
     try {
-      const ctx = ensureAudioCtx();
-      if (!ctx) return;
-      if (ctx.state === "suspended") void ctx.resume().catch(() => {});
       const mg = ctx.createGain();
       mg.gain.setValueAtTime(0.0001, ctx.currentTime);
       mg.gain.setTargetAtTime(ambientTargetGain(), ctx.currentTime, 0.15);
@@ -2639,6 +2636,24 @@
         osc2.start();
         ambientEngine.nodes = [src, lp, bedGain, osc1, osc2, oscGain, mg];
       }
+    } catch (err) {
+      console.warn("Ambient audio error:", err);
+    }
+  }
+
+  function startAmbient(mode) {
+    stopAmbient(0.15);
+    if (!mode || mode === "off") return;
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      if (ctx.state !== "running") {
+        ctx.resume()
+          .then(() => _startAmbientGraph(ctx, mode))
+          .catch((err) => console.warn("Ambient audio resume error:", err));
+        return;
+      }
+      _startAmbientGraph(ctx, mode);
     } catch (err) {
       console.warn("Ambient audio error:", err);
     }
@@ -2878,8 +2893,10 @@
   function ensureAudioCtx() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
-    if (!soundEngine.ctx) {
+    if (!soundEngine.ctx || soundEngine.ctx.state === "closed") {
       soundEngine.ctx = new Ctx();
+      soundEngine.limiter = null;
+      soundEngine.noiseBuf = null;
     }
     const ctx = soundEngine.ctx;
     if (ctx.state === "suspended") {
@@ -2949,146 +2966,164 @@
     osc.stop(t + dur + 0.01);
   }
 
+  function _dispatchSound(ctx, kind, opts, vol) {
+    const now = ctx.currentTime;
+    const prof = activeSoundProfile();
+
+    if (kind === "tick") {
+      scheduleNoiseBurst(ctx, now, { dur: prof.noiseDecay, freq: prof.noiseFreq, q: prof.noiseQ, gain: 0.042 * vol });
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 1.1, endHz: prof.baseHz * 0.85, dur: prof.toneDecay, gain: 0.028 * vol, attack: 0.002 });
+      return;
+    }
+
+    if (kind === "wheel-min" || kind === "wheel-hour") {
+      const msNow = performance.now();
+      if (msNow - soundEngine.lastTickAt < 24) return;
+      soundEngine.lastTickAt = msNow;
+      const p = Math.max(0, Math.min(1, Number(opts.progress) || 0));
+      const isHour = kind === "wheel-hour";
+      const freqMult = (isHour ? 0.72 : 1.0) * (1 + p * 0.24);
+      scheduleNoiseBurst(ctx, now, {
+        dur: prof.noiseDecay * (isHour ? 1.25 : 1),
+        freq: prof.noiseFreq * freqMult,
+        q: prof.noiseQ,
+        gain: (isHour ? 0.07 : 0.048) * vol,
+      });
+      scheduleTone(ctx, now, {
+        wave: prof.wave,
+        startHz: (isHour ? 420 : 760) * (1 + p * 0.25),
+        endHz: (isHour ? 180 : 340) * (1 + p * 0.15),
+        dur: prof.toneDecay,
+        gain: (isHour ? 0.048 : 0.03) * vol,
+        attack: 0.002,
+      });
+      return;
+    }
+
+    if (kind === "bump") {
+      scheduleTone(ctx, now, { wave: "sine", startHz: 145, endHz: 85, dur: 0.045, gain: 0.055 * vol });
+      return;
+    }
+
+    if (kind === "timer-start") {
+      scheduleNoiseBurst(ctx, now, { dur: 0.016, freq: prof.noiseFreq * 1.1, q: prof.noiseQ, gain: Math.min(0.16, 0.11 * vol) });
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 0.75, endHz: prof.baseHz, dur: 0.065, gain: Math.min(0.16, 0.11 * vol) });
+      scheduleTone(ctx, now + 0.048, { wave: prof.accentWave, startHz: prof.baseHz, endHz: prof.baseHz * 1.25, dur: 0.11, gain: Math.min(0.18, 0.12 * vol) });
+      return;
+    }
+
+    if (kind === "timer-pause") {
+      scheduleNoiseBurst(ctx, now, { dur: 0.014, freq: prof.noiseFreq * 0.85, q: prof.noiseQ, gain: Math.min(0.14, 0.09 * vol) });
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, endHz: prof.baseHz * 0.68, dur: 0.075, gain: Math.min(0.15, 0.10 * vol) });
+      return;
+    }
+
+    if (kind === "timer-reset") {
+      scheduleNoiseBurst(ctx, now, { dur: 0.014, freq: prof.noiseFreq * 1.05, q: prof.noiseQ, gain: Math.min(0.14, 0.095 * vol) });
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 1.12, endHz: prof.baseHz * 0.85, dur: 0.05, gain: Math.min(0.14, 0.09 * vol) });
+      scheduleNoiseBurst(ctx, now + 0.05, { dur: 0.014, freq: prof.noiseFreq * 0.82, q: prof.noiseQ, gain: Math.min(0.13, 0.085 * vol) });
+      scheduleTone(ctx, now + 0.05, { wave: prof.wave, startHz: prof.baseHz * 0.84, endHz: prof.baseHz * 0.62, dur: 0.06, gain: Math.min(0.13, 0.085 * vol) });
+      return;
+    }
+
+    if (kind === "mode-switch") {
+      const up = !opts.isBreak;
+      scheduleNoiseBurst(ctx, now, { dur: 0.012, freq: prof.noiseFreq, q: prof.noiseQ, gain: Math.min(0.12, 0.08 * vol) });
+      scheduleTone(ctx, now, {
+        wave: prof.accentWave,
+        startHz: up ? prof.baseHz * 0.9 : prof.baseHz * 1.08,
+        endHz: up ? prof.baseHz * 1.18 : prof.baseHz * 0.82,
+        dur: 0.065,
+        gain: Math.min(0.14, 0.09 * vol),
+      });
+      return;
+    }
+
+    if (kind === "timer-complete" || kind === "break-complete") {
+      const isBreak = kind === "break-complete";
+      const notes = isBreak ? prof.breakNotes : prof.chimeNotes;
+      const mainGain = Math.min(0.42, (isBreak ? 0.27 : 0.30) * vol);
+      const overtoneGain = Math.min(0.16, (isBreak ? 0.10 : 0.11) * vol);
+      const dur = isBreak ? 0.40 : 0.52;
+      const phrases = isBreak ? [0, 0.48] : [0, 0.62];
+
+      phrases.forEach((phraseOffset, pIdx) => {
+        notes.forEach((hz, idx) => {
+          const noteT = now + phraseOffset + idx * 0.095;
+          const pitchMult = pIdx === 1 && !isBreak ? 1.06 : 1;
+          scheduleTone(ctx, noteT, {
+            wave: idx % 2 === 0 ? prof.accentWave : prof.wave,
+            startHz: hz * pitchMult,
+            dur,
+            gain: mainGain,
+            attack: 0.006,
+          });
+          scheduleTone(ctx, noteT, {
+            wave: "sine",
+            startHz: hz * pitchMult * 2,
+            dur: dur * 0.72,
+            gain: overtoneGain,
+            attack: 0.005,
+          });
+        });
+      });
+      return;
+    }
+
+    if (kind === "task-done" || kind === "complete") {
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, dur: 0.07, gain: 0.045 * vol, attack: 0.003 });
+      scheduleTone(ctx, now + 0.05, { wave: prof.accentWave, startHz: prof.baseHz * 1.5, dur: 0.13, gain: 0.05 * vol, attack: 0.004 });
+      return;
+    }
+
+    if (kind === "task-undo") {
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 0.9, endHz: prof.baseHz * 0.68, dur: 0.06, gain: 0.032 * vol });
+      return;
+    }
+
+    if (kind === "confirm") {
+      scheduleNoiseBurst(ctx, now, { dur: 0.01, freq: prof.noiseFreq * 1.05, q: prof.noiseQ, gain: 0.03 * vol });
+      scheduleTone(ctx, now, { wave: prof.accentWave, startHz: prof.baseHz * 0.95, dur: 0.055, gain: 0.036 * vol });
+      scheduleTone(ctx, now + 0.045, { wave: prof.accentWave, startHz: prof.baseHz * 1.25, dur: 0.095, gain: 0.04 * vol });
+      return;
+    }
+
+    if (kind === "triage") {
+      scheduleNoiseBurst(ctx, now, { dur: 0.011, freq: prof.noiseFreq, q: prof.noiseQ, gain: 0.038 * vol });
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 1.05, endHz: prof.baseHz * 0.95, dur: 0.04, gain: 0.032 * vol });
+      return;
+    }
+
+    if (kind === "delete") {
+      scheduleNoiseBurst(ctx, now, { dur: 0.015, freq: Math.min(1100, prof.noiseFreq * 0.55), q: 1.8, gain: 0.045 * vol });
+      scheduleTone(ctx, now, { wave: "sine", startHz: 210, endHz: 115, dur: 0.065, gain: 0.042 * vol });
+      return;
+    }
+
+    if (kind === "theme-preview") {
+      scheduleNoiseBurst(ctx, now, { dur: prof.noiseDecay, freq: prof.noiseFreq, q: prof.noiseQ, gain: 0.05 * vol });
+      scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, dur: 0.11, gain: 0.045 * vol, attack: 0.004 });
+      scheduleTone(ctx, now + 0.07, { wave: prof.accentWave, startHz: prof.chimeNotes[1] || prof.baseHz * 1.25, dur: 0.2, gain: 0.045 * vol, attack: 0.005 });
+    }
+  }
+
   function playSound(kind, opts = {}) {
     const vol = SOUND_LEVELS[state.soundLevel] ?? 1.0;
     if (vol <= 0) return;
     try {
       const ctx = ensureAudioCtx();
       if (!ctx) return;
-      const now = ctx.currentTime;
-      const prof = activeSoundProfile();
-
-      if (kind === "wheel-min" || kind === "wheel-hour") {
-        const msNow = performance.now();
-        if (msNow - soundEngine.lastTickAt < 24) return;
-        soundEngine.lastTickAt = msNow;
-        const p = Math.max(0, Math.min(1, Number(opts.progress) || 0));
-        const isHour = kind === "wheel-hour";
-        const freqMult = (isHour ? 0.72 : 1.0) * (1 + p * 0.24);
-        scheduleNoiseBurst(ctx, now, {
-          dur: prof.noiseDecay * (isHour ? 1.25 : 1),
-          freq: prof.noiseFreq * freqMult,
-          q: prof.noiseQ,
-          gain: (isHour ? 0.07 : 0.048) * vol,
-        });
-        scheduleTone(ctx, now, {
-          wave: prof.wave,
-          startHz: (isHour ? 420 : 760) * (1 + p * 0.25),
-          endHz: (isHour ? 180 : 340) * (1 + p * 0.15),
-          dur: prof.toneDecay,
-          gain: (isHour ? 0.048 : 0.03) * vol,
-          attack: 0.002,
-        });
+      if (ctx.state !== "running") {
+        ctx.resume()
+          .then(() => {
+            if (ctx.state === "running") _dispatchSound(ctx, kind, opts, vol);
+          })
+          .catch((err) => console.warn("Audio resume error:", err));
         return;
       }
-
-      if (kind === "bump") {
-        scheduleTone(ctx, now, { wave: "sine", startHz: 145, endHz: 85, dur: 0.045, gain: 0.055 * vol });
-        return;
-      }
-
-      if (kind === "timer-start") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.016, freq: prof.noiseFreq * 1.1, q: prof.noiseQ, gain: Math.min(0.16, 0.11 * vol) });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 0.75, endHz: prof.baseHz, dur: 0.065, gain: Math.min(0.16, 0.11 * vol) });
-        scheduleTone(ctx, now + 0.048, { wave: prof.accentWave, startHz: prof.baseHz, endHz: prof.baseHz * 1.25, dur: 0.11, gain: Math.min(0.18, 0.12 * vol) });
-        return;
-      }
-
-      if (kind === "timer-pause") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.014, freq: prof.noiseFreq * 0.85, q: prof.noiseQ, gain: Math.min(0.14, 0.09 * vol) });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, endHz: prof.baseHz * 0.68, dur: 0.075, gain: Math.min(0.15, 0.10 * vol) });
-        return;
-      }
-
-      if (kind === "timer-reset") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.014, freq: prof.noiseFreq * 1.05, q: prof.noiseQ, gain: Math.min(0.14, 0.095 * vol) });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 1.12, endHz: prof.baseHz * 0.85, dur: 0.05, gain: Math.min(0.14, 0.09 * vol) });
-        scheduleNoiseBurst(ctx, now + 0.05, { dur: 0.014, freq: prof.noiseFreq * 0.82, q: prof.noiseQ, gain: Math.min(0.13, 0.085 * vol) });
-        scheduleTone(ctx, now + 0.05, { wave: prof.wave, startHz: prof.baseHz * 0.84, endHz: prof.baseHz * 0.62, dur: 0.06, gain: Math.min(0.13, 0.085 * vol) });
-        return;
-      }
-
-      if (kind === "mode-switch") {
-        const up = !opts.isBreak;
-        scheduleNoiseBurst(ctx, now, { dur: 0.012, freq: prof.noiseFreq, q: prof.noiseQ, gain: Math.min(0.12, 0.08 * vol) });
-        scheduleTone(ctx, now, {
-          wave: prof.accentWave,
-          startHz: up ? prof.baseHz * 0.9 : prof.baseHz * 1.08,
-          endHz: up ? prof.baseHz * 1.18 : prof.baseHz * 0.82,
-          dur: 0.065,
-          gain: Math.min(0.14, 0.09 * vol),
-        });
-        return;
-      }
-
-      if (kind === "timer-complete" || kind === "break-complete") {
-        const isBreak = kind === "break-complete";
-        const notes = isBreak ? prof.breakNotes : prof.chimeNotes;
-        const mainGain = Math.min(0.42, (isBreak ? 0.27 : 0.30) * vol);
-        const overtoneGain = Math.min(0.16, (isBreak ? 0.10 : 0.11) * vol);
-        const dur = isBreak ? 0.40 : 0.52;
-        const phrases = isBreak ? [0, 0.48] : [0, 0.62];
-
-        phrases.forEach((phraseOffset, pIdx) => {
-          notes.forEach((hz, idx) => {
-            const noteT = now + phraseOffset + idx * 0.095;
-            const pitchMult = pIdx === 1 && !isBreak ? 1.06 : 1;
-            scheduleTone(ctx, noteT, {
-              wave: idx % 2 === 0 ? prof.accentWave : prof.wave,
-              startHz: hz * pitchMult,
-              dur,
-              gain: mainGain,
-              attack: 0.006,
-            });
-            scheduleTone(ctx, noteT, {
-              wave: "sine",
-              startHz: hz * pitchMult * 2,
-              dur: dur * 0.72,
-              gain: overtoneGain,
-              attack: 0.005,
-            });
-          });
-        });
-        return;
-      }
-
-      if (kind === "task-done") {
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, dur: 0.07, gain: 0.045 * vol, attack: 0.003 });
-        scheduleTone(ctx, now + 0.05, { wave: prof.accentWave, startHz: prof.baseHz * 1.5, dur: 0.13, gain: 0.05 * vol, attack: 0.004 });
-        return;
-      }
-
-      if (kind === "task-undo") {
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 0.9, endHz: prof.baseHz * 0.68, dur: 0.06, gain: 0.032 * vol });
-        return;
-      }
-
-      if (kind === "confirm") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.01, freq: prof.noiseFreq * 1.05, q: prof.noiseQ, gain: 0.03 * vol });
-        scheduleTone(ctx, now, { wave: prof.accentWave, startHz: prof.baseHz * 0.95, dur: 0.055, gain: 0.036 * vol });
-        scheduleTone(ctx, now + 0.045, { wave: prof.accentWave, startHz: prof.baseHz * 1.25, dur: 0.095, gain: 0.04 * vol });
-        return;
-      }
-
-      if (kind === "triage") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.011, freq: prof.noiseFreq, q: prof.noiseQ, gain: 0.038 * vol });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz * 1.05, endHz: prof.baseHz * 0.95, dur: 0.04, gain: 0.032 * vol });
-        return;
-      }
-
-      if (kind === "delete") {
-        scheduleNoiseBurst(ctx, now, { dur: 0.015, freq: Math.min(1100, prof.noiseFreq * 0.55), q: 1.8, gain: 0.045 * vol });
-        scheduleTone(ctx, now, { wave: "sine", startHz: 210, endHz: 115, dur: 0.065, gain: 0.042 * vol });
-        return;
-      }
-
-      if (kind === "theme-preview") {
-        scheduleNoiseBurst(ctx, now, { dur: prof.noiseDecay, freq: prof.noiseFreq, q: prof.noiseQ, gain: 0.05 * vol });
-        scheduleTone(ctx, now, { wave: prof.wave, startHz: prof.baseHz, dur: 0.11, gain: 0.045 * vol, attack: 0.004 });
-        scheduleTone(ctx, now + 0.07, { wave: prof.accentWave, startHz: prof.chimeNotes[1] || prof.baseHz * 1.25, dur: 0.2, gain: 0.045 * vol, attack: 0.005 });
-      }
-    } catch {
-      // Audio unavailable
+      _dispatchSound(ctx, kind, opts, vol);
+    } catch (err) {
+      console.warn("Audio unavailable:", err);
     }
   }
 
@@ -3880,6 +3915,15 @@
     const savedTheme = localStorage.getItem("vince_cc_theme") || "obsidian";
     applyTheme(savedTheme, false);
     updateSoundUI();
+
+    const unlockAudio = () => {
+      if (state.soundLevel === "off" && state.ambient.mode === "off") return;
+      if (!soundEngine.ctx || soundEngine.ctx.state !== "running") {
+        ensureAudioCtx();
+      }
+    };
+    document.addEventListener("pointerdown", unlockAudio, { passive: true, capture: true });
+    document.addEventListener("keydown", unlockAudio, { passive: true, capture: true });
 
     const appearanceBtn = document.getElementById("appearance-picker-btn");
     const appearanceMenu = document.getElementById("appearance-menu");
