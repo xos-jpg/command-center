@@ -289,13 +289,39 @@
   }
 
   const THEMES = [
-    { id: "obsidian", label: "Obsidian", mode: "dark", fontHint: "Inter · IBM Plex Mono", swatches: ["#090b10", "#11141c", "#3b82f6"] },
+    { id: "obsidian", label: "Obsidian", mode: "dark", fontHint: "Inter · IBM Plex Mono", swatches: ["#090b10", "#11141c", "#2563eb"] },
     { id: "clinical", label: "Midnight Clinical", mode: "dark", fontHint: "Chakra Petch · IBM Plex", swatches: ["#061014", "#0b181f", "#14b8a6"] },
     { id: "nord", label: "Nordic Frost", mode: "dark", fontHint: "Syne · DM Sans · Fira", swatches: ["#191e28", "#212734", "#7dd3fc"] },
     { id: "mocha", label: "Catppuccin Mocha", mode: "dark", fontHint: "Bricolage · Nunito · Space", swatches: ["#13121c", "#1b1927", "#c084fc"] },
     { id: "paper", label: "Warm Paper", mode: "light", fontHint: "Source Serif 4 · Courier Prime", swatches: ["#f3f0ea", "#faf8f4", "#8a522c"] },
     { id: "light", label: "Crisp Light", mode: "light", fontHint: "Roboto Slab · Jakarta", swatches: ["#f4f6fa", "#ffffff", "#2563eb"] },
   ];
+
+  const THEME_FONT_URLS = {
+    clinical: "https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap",
+    nord: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700&display=swap",
+    mocha: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Nunito:wght@400;500;600;700&display=swap",
+    paper: "https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap",
+    light: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto+Slab:wght@600;700&display=swap",
+  };
+
+  function ensureThemeFonts(themeId) {
+    const href = THEME_FONT_URLS[themeId];
+    let link = document.getElementById("theme-font-link");
+    if (!href) {
+      if (link) link.remove();
+      return;
+    }
+    if (!link) {
+      link = document.createElement("link");
+      link.id = "theme-font-link";
+      link.rel = "stylesheet";
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute("href") !== href) {
+      link.setAttribute("href", href);
+    }
+  }
 
   function isLightTheme() {
     const id = document.documentElement.getAttribute("data-theme") || "obsidian";
@@ -330,6 +356,7 @@
     const normalized = themeId === "dark" ? "obsidian" : themeId;
     const found = THEMES.find((t) => t.id === normalized) || THEMES[0];
     document.documentElement.setAttribute("data-theme", found.id);
+    ensureThemeFonts(found.id);
     localStorage.setItem("vince_cc_theme", found.id);
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) metaTheme.setAttribute("content", found.swatches[0]);
@@ -839,11 +866,11 @@
     document.getElementById("kpi-grid").innerHTML = cards
       .map(
         (k) => `
-        <div class="kpi-card" data-jump="${k.jump}">
+        <button type="button" class="kpi-card" data-jump="${k.jump}">
           <div class="kpi-label">${escapeHtml(k.label)}</div>
           <div class="kpi-value mono${k.valClass ? ` ${k.valClass}` : ""}"${k.valId ? ` id="${k.valId}"` : ""}>${escapeHtml(k.val)}</div>
           <div class="kpi-sub"${k.subId ? ` id="${k.subId}"` : ""}>${escapeHtml(k.sub)}</div>
-        </div>`
+        </button>`
       )
       .join("");
   }
@@ -1000,7 +1027,7 @@
       ...scheduledTasks.map((t) => ({
         sortKey: `${todayStr}T${t.scheduled_start}:00+08:00`,
         html: `
-          <div class="timeline-row today is-task" data-pomo-focus-task="task:${t.id}" title="Click to focus on this task">
+          <div class="timeline-row today is-task" tabindex="0" role="button" data-pomo-focus-task="task:${t.id}" title="Click to focus on this task">
             <div class="timeline-when mono">Today ${escapeHtml(t.scheduled_start)}</div>
             <div class="min-w-0">
               <div class="item-title title-sm truncate">${escapeHtml(t.title)}</div>
@@ -1045,17 +1072,19 @@
     const strip = document.getElementById("habit-strip");
     if (!strip) return;
     const habits = state.data?.habits || [];
+    const checkSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+    const xSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
     strip.innerHTML = habits.length
       ? habits
           .map(
             (h) => `
             <div class="habit-pill ${h.completed_today ? "done" : ""}" data-habit-id="${h.id}">
-              <button type="button" class="habit-toggle-btn" data-habit-toggle="${h.id}" title="Toggle ${escapeHtml(h.name)}">
-                <span class="habit-icon">${escapeHtml(h.icon || "✓")}</span>
+              <button type="button" class="habit-toggle-btn" data-habit-toggle="${h.id}" aria-pressed="${h.completed_today ? "true" : "false"}" title="Toggle ${escapeHtml(h.name)}">
+                <span class="habit-icon" aria-hidden="true">${h.completed_today ? checkSvg : escapeHtml(h.icon || "✓")}</span>
                 <span class="habit-name">${escapeHtml(h.name)}</span>
                 ${h.streak_days > 0 ? `<span class="habit-streak mono">${h.streak_days}d</span>` : ""}
               </button>
-              <button type="button" class="habit-del-btn" data-habit-del="${h.id}" title="Remove habit" aria-label="Remove habit">×</button>
+              <button type="button" class="habit-del-btn" data-habit-del="${h.id}" title="Remove habit" aria-label="Remove habit">${xSvg}</button>
             </div>`
           )
           .join("")
@@ -1231,9 +1260,8 @@
       `;
     }
     if (nextTab === "history") renderRitualHistory();
-    document.getElementById("ritual-modal")?.classList.remove("hidden");
-    if (nextTab === "morning") intInp?.focus();
-    else if (nextTab === "evening") winInp?.focus();
+    const ritualModal = document.getElementById("ritual-modal");
+    if (ritualModal) openModalEl(ritualModal, nextTab === "morning" ? intInp : nextTab === "evening" ? winInp : null);
   }
 
   function renderInbox() {
@@ -1493,14 +1521,20 @@
     const totalWeeks = Math.ceil(cells.length / 7);
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const monthLabels = [];
+    let lastMonthWeek = -3;
     for (let w = 0; w < totalWeeks; w++) {
       const weekSlice = cells.slice(w * 7, w * 7 + 7);
       const firstOfMonth = weekSlice.find((c) => c.date.endsWith("-01"));
       let label = "";
-      if (firstOfMonth) {
+      if (firstOfMonth && w - lastMonthWeek >= 3) {
         label = months[Number(firstOfMonth.date.slice(5, 7)) - 1] || "";
+        lastMonthWeek = w;
       } else if (w === 0) {
-        label = months[Number(weekSlice[0].date.slice(5, 7)) - 1] || "";
+        const nextHasMonthStart = cells.slice(7, 21).some((c) => c.date.endsWith("-01"));
+        if (!nextHasMonthStart) {
+          label = months[Number(weekSlice[0].date.slice(5, 7)) - 1] || "";
+          lastMonthWeek = w;
+        }
       }
       monthLabels.push(`<span class="heatmap-month-lbl">${escapeHtml(label)}</span>`);
     }
@@ -1572,17 +1606,25 @@
 
     const f = state.data.focus || { today_minutes: 0, streak_days: 0, daily_bars: [], heatmap: [], sessions: [] };
     renderFocusTargetProgress();
-    const maxMin = Math.max(30, ...(f.daily_bars || []).map((b) => b.minutes));
-    document.getElementById("focus-bars").innerHTML = (f.daily_bars || [])
-      .map((b) => {
-        const pct = Math.max(4, Math.round((b.minutes / maxMin) * 100));
-        return `
+    const bars = f.daily_bars || [];
+    const maxMin = Math.max(30, ...bars.map((b) => b.minutes));
+    const barsEl = document.getElementById("focus-bars");
+    if (barsEl) {
+      const summary = bars.map((b) => `${b.date.slice(5)}: ${b.minutes}m`).join(", ");
+      barsEl.setAttribute("role", "img");
+      barsEl.setAttribute("aria-label", summary ? `7-day focus minutes: ${summary}` : "7-day focus minutes");
+      barsEl.innerHTML = bars
+        .map((b) => {
+          const pct = Math.max(4, Math.round((b.minutes / maxMin) * 100));
+          return `
           <div class="bar-col" title="${b.date}: ${b.minutes}m">
+            <span class="bar-val mono">${b.minutes > 0 ? `${b.minutes}m` : ""}</span>
             <div class="bar-fill" style="height:${pct}%"></div>
             <div class="bar-label">${escapeHtml(b.date.slice(5))}</div>
           </div>`;
-      })
-      .join("");
+        })
+        .join("");
+    }
     renderFocusHeatmap(f);
 
     const peakEl = document.getElementById("focus-peak-hour");
@@ -1952,7 +1994,7 @@
     document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${viewName}`));
     syncSidebarSubjectHighlight();
-    document.getElementById("sidebar").classList.remove("open");
+    setSidebarOpen(false);
     renderPomoUI();
     if (viewName === "overview" && state.pomo.phase === "idle") {
       requestAnimationFrame(() => syncWheelsToMinutes(state.pomo.minutes, false));
@@ -3669,19 +3711,69 @@
     btns.forEach((btn) => btn.classList.toggle("hidden", !supported));
   }
 
+  let lastModalOpener = null;
+
+  function setSidebarOpen(open) {
+    const sb = document.getElementById("sidebar");
+    const bd = document.getElementById("sidebar-backdrop");
+    const btn = document.getElementById("mobile-menu-btn");
+    if (sb) sb.classList.toggle("open", open);
+    if (bd) bd.classList.toggle("hidden", !open);
+    if (btn) btn.setAttribute("aria-expanded", String(Boolean(open)));
+  }
+
+  function getFocusableInModal(modal) {
+    return Array.from(
+      modal.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+  }
+
+  function openModalEl(modal, focusEl = null) {
+    if (!modal) return;
+    if (modal.classList.contains("hidden")) {
+      lastModalOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    modal.classList.remove("hidden");
+    const target = focusEl || getFocusableInModal(modal)[0];
+    if (target && typeof target.focus === "function") target.focus();
+  }
+
+  function closeModalEl(modal) {
+    if (!modal || modal.classList.contains("hidden")) return;
+    modal.classList.add("hidden");
+    if (modal.id === "palette-modal") state.paletteOpen = false;
+    if (lastModalOpener && typeof lastModalOpener.focus === "function" && lastModalOpener.isConnected) {
+      lastModalOpener.focus();
+    }
+    lastModalOpener = null;
+  }
+
+  function closeAllModals() {
+    state.paletteOpen = false;
+    let closedAny = false;
+    document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((m) => {
+      m.classList.add("hidden");
+      closedAny = true;
+    });
+    if (closedAny && lastModalOpener && typeof lastModalOpener.focus === "function" && lastModalOpener.isConnected) {
+      lastModalOpener.focus();
+    }
+    lastModalOpener = null;
+  }
+
   // Command Palette
   function openPalette() {
     state.paletteOpen = true;
-    document.getElementById("palette-modal").classList.remove("hidden");
     const inp = document.getElementById("palette-input");
-    inp.value = "";
-    inp.focus();
+    if (inp) inp.value = "";
+    openModalEl(document.getElementById("palette-modal"), inp);
     updatePaletteResults("");
   }
 
   function closePalette() {
-    state.paletteOpen = false;
-    document.getElementById("palette-modal").classList.add("hidden");
+    closeModalEl(document.getElementById("palette-modal"));
   }
 
   function updatePaletteResults(query) {
@@ -3853,9 +3945,11 @@
       if (!e.target.closest("#appearance-picker-wrap")) closeAppearanceMenu();
     });
 
-    document.getElementById("mobile-menu-btn").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.toggle("open");
+    document.getElementById("mobile-menu-btn")?.addEventListener("click", () => {
+      const sb = document.getElementById("sidebar");
+      setSidebarOpen(!sb?.classList.contains("open"));
     });
+    document.getElementById("sidebar-backdrop")?.addEventListener("click", () => setSidebarOpen(false));
 
     // Global delegated clicks
     document.addEventListener("click", async (e) => {
@@ -4054,8 +4148,7 @@
           state.noteTarget = { itemType, itemId, label: item?.subject || item?.name || item?.title || itemId };
           document.getElementById("note-item-label").textContent = state.noteTarget.label;
           document.getElementById("m-note-text").value = tr.note || "";
-          document.getElementById("note-modal").classList.remove("hidden");
-          document.getElementById("m-note-text").focus();
+          openModalEl(document.getElementById("note-modal"), document.getElementById("m-note-text"));
         } else if (act === "promote") {
           await promoteToTask(itemType, itemId);
         }
@@ -4179,7 +4272,12 @@
 
       const closeBtn = e.target.closest(".close-modal");
       if (closeBtn) {
-        document.getElementById(closeBtn.dataset.close).classList.add("hidden");
+        closeModalEl(document.getElementById(closeBtn.dataset.close));
+        return;
+      }
+
+      if (e.target.classList.contains("modal-backdrop")) {
+        closeModalEl(e.target);
         return;
       }
 
@@ -4242,13 +4340,11 @@
 
     // Modals
     document.getElementById("btn-new-task").addEventListener("click", () => {
-      document.getElementById("task-modal").classList.remove("hidden");
-      document.getElementById("m-task-title").focus();
+      openModalEl(document.getElementById("task-modal"), document.getElementById("m-task-title"));
     });
     for (const btnId of ["btn-new-deadline", "btn-schedule-add-deadline"]) {
       document.getElementById(btnId).addEventListener("click", () => {
-        document.getElementById("deadline-modal").classList.remove("hidden");
-        document.getElementById("m-dl-title").focus();
+        openModalEl(document.getElementById("deadline-modal"), document.getElementById("m-dl-title"));
       });
     }
 
@@ -4262,7 +4358,7 @@
         due_date: document.getElementById("m-task-due").value,
       });
       e.target.reset();
-      document.getElementById("task-modal").classList.add("hidden");
+      closeModalEl(document.getElementById("task-modal"));
       toast("Task added");
     });
 
@@ -4286,7 +4382,7 @@
         }),
       });
       e.target.reset();
-      document.getElementById("deadline-modal").classList.add("hidden");
+      closeModalEl(document.getElementById("deadline-modal"));
       toast("Countdown added");
       await loadData();
     });
@@ -4297,7 +4393,7 @@
       const note = document.getElementById("m-note-text").value.trim();
       playSound("confirm");
       await sendTriage(state.noteTarget.itemType, state.noteTarget.itemId, { note });
-      document.getElementById("note-modal").classList.add("hidden");
+      closeModalEl(document.getElementById("note-modal"));
       toast("Note saved");
     });
 
@@ -4538,7 +4634,7 @@
             body: JSON.stringify({ kind, intention, study_target_min: state.ritualTargetMin, win_note: winNote }),
           });
         }
-        document.getElementById("ritual-modal")?.classList.add("hidden");
+        closeModalEl(document.getElementById("ritual-modal"));
         playSound("confirm");
         renderRitualUI();
         toast(kind === "morning" ? "Morning plan saved" : "Evening shutdown logged");
@@ -4555,9 +4651,6 @@
 
     // Palette keyboard & triggers
     document.getElementById("open-palette-btn").addEventListener("click", openPalette);
-    document.getElementById("palette-modal").addEventListener("click", (e) => {
-      if (e.target.id === "palette-modal") closePalette();
-    });
     document.getElementById("palette-input").addEventListener("input", (e) => updatePaletteResults(e.target.value));
 
     document.addEventListener("keydown", (e) => {
@@ -4567,8 +4660,8 @@
         return;
       }
       if (e.key === "Escape") {
-        if (state.paletteOpen) closePalette();
-        document.querySelectorAll(".modal-backdrop").forEach((m) => m.classList.add("hidden"));
+        closeAllModals();
+        setSidebarOpen(false);
         const am = document.getElementById("appearance-menu");
         if (am) am.classList.add("hidden");
         document.getElementById("appearance-picker-btn")?.setAttribute("aria-expanded", "false");
@@ -4578,6 +4671,30 @@
         if (qm) qm.classList.add("hidden");
         document.getElementById("quick-add-btn")?.setAttribute("aria-expanded", "false");
         if (state.selected.size) clearSelection();
+        return;
+      }
+      if (e.key === "Tab") {
+        const activeModal = document.querySelector(".modal-backdrop:not(.hidden)");
+        if (activeModal) {
+          const focusables = getFocusableInModal(activeModal);
+          if (focusables.length) {
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+          return;
+        }
+      }
+      if ((e.key === "Enter" || e.key === " ") && e.target?.matches?.(".timeline-row.is-task[data-pomo-focus-task]")) {
+        e.preventDefault();
+        selectPomoTask(e.target.dataset.pomoFocusTask);
+        switchView("focus");
         return;
       }
       if (state.paletteOpen) {
@@ -4708,7 +4825,13 @@
       const doToggleMax = async () => {
         const isMax = await window.pywebview.api.toggle_maximize();
         document.documentElement.classList.toggle("is-maximized", Boolean(isMax));
-        if (maxBtn) maxBtn.textContent = isMax ? "❐" : "□";
+        if (maxBtn) {
+          maxBtn.title = isMax ? "Restore" : "Maximize";
+          maxBtn.setAttribute("aria-label", isMax ? "Restore" : "Maximize");
+          maxBtn.innerHTML = isMax
+            ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="12" height="12" rx="1"/><path d="M8 8V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3"/></svg>`
+            : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>`;
+        }
       };
       maxBtn?.addEventListener("click", doToggleMax);
       dragEl?.addEventListener("dblclick", doToggleMax);

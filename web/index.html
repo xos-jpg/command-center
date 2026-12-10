@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <div class="desktop-titlebar hidden" id="desktop-titlebar" role="banner">
     <div class="desktop-titlebar-drag pywebview-drag-region" id="desktop-titlebar-drag">
@@ -81,30 +82,30 @@
       </div>
 
       <nav class="nav-list" aria-label="Primary Navigation">
-        <button class="nav-item active" data-view="overview">
+        <button type="button" class="nav-item active" data-view="overview">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
           <span>Morning Brief</span>
           <kbd class="nav-kbd">1</kbd>
         </button>
-        <button class="nav-item" data-view="inbox">
+        <button type="button" class="nav-item" data-view="inbox">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg></span>
           <span>Inbox &amp; Classroom</span>
           <kbd class="nav-kbd">2</kbd>
           <span class="nav-badge" id="badge-urgent">0</span>
         </button>
-        <button class="nav-item" data-view="schedule">
+        <button type="button" class="nav-item" data-view="schedule">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
           <span>Schedule &amp; Exams</span>
           <kbd class="nav-kbd">3</kbd>
           <span class="nav-badge subtle" id="badge-today">0</span>
         </button>
-        <button class="nav-item" data-view="library">
+        <button type="button" class="nav-item" data-view="library">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
           <span>Study Library</span>
           <kbd class="nav-kbd">4</kbd>
           <span class="nav-badge accent" id="badge-drive-new">0</span>
         </button>
-        <button class="nav-item" data-view="focus">
+        <button type="button" class="nav-item" data-view="focus">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span>Focus &amp; Goals</span>
           <kbd class="nav-kbd">5</kbd>
@@ -115,9 +116,9 @@
       <div class="sidebar-section">
         <div class="sidebar-label">Account Scope</div>
         <div class="segmented sidebar-segmented" role="group" aria-label="Account Filter">
-          <button class="seg-btn active" data-account="all">All</button>
-          <button class="seg-btn" data-account="lcup">LCUP</button>
-          <button class="seg-btn" data-account="personal">Personal</button>
+          <button type="button" class="seg-btn active" data-account="all">All</button>
+          <button type="button" class="seg-btn" data-account="lcup">LCUP</button>
+          <button type="button" class="seg-btn" data-account="personal">Personal</button>
         </div>
       </div>
 
@@ -140,12 +141,13 @@
         </div>
       </div>
     </aside>
+    <div class="sidebar-backdrop hidden" id="sidebar-backdrop" aria-hidden="true"></div>
 
     <!-- Main Content Area -->
     <div class="main-wrap">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Toggle Menu" aria-label="Toggle Menu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Toggle Menu" aria-label="Toggle Menu" aria-expanded="false" aria-controls="sidebar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
           <div>
             <h1 class="greeting" id="greeting-text">Good evening, Vince</h1>
             <div class="clock-line">
@@ -159,14 +161,14 @@
         </div>
 
         <div class="topbar-controls">
-          <button class="pomo-topbar-pill hidden" id="topbar-pomo-pill" title="Active Focus Timer — click to jump to Focus &amp; Goals">
+          <button type="button" class="pomo-topbar-pill hidden" id="topbar-pomo-pill" title="Active Focus Timer — click to jump to Focus &amp; Goals">
             <span class="pomo-pill-dot" id="topbar-pomo-dot"></span>
             <span class="mono" id="topbar-pomo-time">25:00</span>
             <span class="pomo-pill-tag" id="topbar-pomo-tag">Focus</span>
           </button>
 
           <div class="topbar-actions">
-            <button class="cmd-trigger" id="open-palette-btn" title="Universal Search (Ctrl+K)" aria-label="Universal Search (Ctrl+K)">
+            <button type="button" class="cmd-trigger" id="open-palette-btn" title="Universal Search (Ctrl+K)" aria-label="Universal Search (Ctrl+K)">
               <svg class="cmd-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -179,9 +181,9 @@
 
             <div class="quick-add-wrap" id="quick-add-wrap">
               <button type="button" class="btn secondary sm quick-add-btn" id="quick-add-btn" aria-haspopup="true" aria-expanded="false" title="Quick Actions">
-                <span class="quick-add-plus">+</span>
+                <svg class="quick-add-plus" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 <span>New</span>
-                <span class="caret">▾</span>
+                <svg class="btn-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <div class="quick-add-menu hidden" id="quick-add-menu" role="menu">
                 <button type="button" class="quick-add-item" id="btn-new-task" role="menuitem">
@@ -209,7 +211,7 @@
                   <line x1="23" y1="9" x2="17" y2="15"></line>
                   <line x1="17" y1="9" x2="23" y2="15"></line>
                 </svg>
-                <span class="caret">▾</span>
+                <svg class="btn-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <div class="appearance-menu hidden" id="appearance-menu" role="menu">
                 <div class="appearance-section-head"><span>Theme</span></div>
@@ -237,7 +239,7 @@
         </div>
       </header>
 
-      <main class="content" id="main-content">
+      <main class="content" id="main-content" tabindex="-1">
         <!-- View 1: Overview (Morning Brief) -->
         <section class="view active" id="view-overview">
           <div class="kpi-grid" id="kpi-grid"></div>
@@ -260,7 +262,7 @@
                     <h2>Priority Action Queue</h2>
                     <p class="panel-sub">Pinned items, professor emails, exam notices &amp; Classroom deadlines</p>
                   </div>
-                  <button class="link-btn" data-jump="inbox">View all →</button>
+                  <button type="button" class="link-btn" data-jump="inbox">View all →</button>
                 </div>
                 <div class="stack-list" id="overview-action-queue">
                   <div class="skeleton-row"><div class="skeleton-line w-70"></div><div class="skeleton-line w-40"></div></div>
@@ -274,7 +276,7 @@
                     <h2>Recent Drive Drops</h2>
                     <p class="panel-sub">Watched LCUP transes, PPTs, schedules &amp; TOS folders</p>
                   </div>
-                  <button class="link-btn" data-jump="drive">Open Radar →</button>
+                  <button type="button" class="link-btn" data-jump="drive">Open Radar →</button>
                 </div>
                 <div class="stack-list" id="overview-drive-drops">
                   <div class="skeleton-row"><div class="skeleton-line w-65"></div><div class="skeleton-line w-40"></div></div>
@@ -290,7 +292,7 @@
                     <h2>Exam &amp; Deadline Countdowns</h2>
                     <p class="panel-sub">Next academic exams &amp; custom milestones</p>
                   </div>
-                  <button class="link-btn" data-jump="schedule">Full schedule →</button>
+                  <button type="button" class="link-btn" data-jump="schedule">Full schedule →</button>
                 </div>
                 <div class="countdown-list" id="overview-countdowns">
                   <div class="skeleton-row"><div class="skeleton-line w-60"></div></div>
@@ -401,20 +403,20 @@
         <section class="view" id="view-inbox">
           <div class="view-toolbar">
             <div class="filter-pills" id="inbox-filter-pills">
-              <button class="pill active" data-filter="active">Active</button>
-              <button class="pill" data-filter="Urgent">Urgent</button>
-              <button class="pill" data-filter="Classroom">Classroom</button>
-              <button class="pill" data-filter="Med School">Med School</button>
-              <button class="pill" data-filter="Personal">Personal</button>
-              <button class="pill" data-filter="unread">Unread</button>
-              <button class="pill" data-filter="pinned">Pinned</button>
-              <button class="pill" data-filter="snoozed">Snoozed</button>
-              <button class="pill" data-filter="done">Done</button>
-              <button class="pill" data-filter="irrelevant">Irrelevant</button>
+              <button type="button" class="pill active" data-filter="active">Active</button>
+              <button type="button" class="pill" data-filter="Urgent">Urgent</button>
+              <button type="button" class="pill" data-filter="Classroom">Classroom</button>
+              <button type="button" class="pill" data-filter="Med School">Med School</button>
+              <button type="button" class="pill" data-filter="Personal">Personal</button>
+              <button type="button" class="pill" data-filter="unread">Unread</button>
+              <button type="button" class="pill" data-filter="pinned">Pinned</button>
+              <button type="button" class="pill" data-filter="snoozed">Snoozed</button>
+              <button type="button" class="pill" data-filter="done">Done</button>
+              <button type="button" class="pill" data-filter="irrelevant">Irrelevant</button>
             </div>
             <div class="toolbar-inline">
-              <button class="btn secondary sm" id="btn-inbox-select-all">Select Visible</button>
-              <input type="search" class="search-input" id="inbox-search" placeholder="Filter emails by sender, subject, keyword…" />
+              <button type="button" class="btn secondary sm" id="btn-inbox-select-all">Select Visible</button>
+              <input type="search" class="search-input" id="inbox-search" aria-label="Filter emails" placeholder="Filter emails by sender, subject, keyword…" />
             </div>
           </div>
           <div class="stack-list" id="inbox-list"></div>
@@ -428,7 +430,7 @@
                 <h2>Countdowns &amp; Milestones</h2>
                 <p class="panel-sub">Calendar exams + custom deadlines</p>
               </div>
-              <button class="btn primary sm" id="btn-schedule-add-deadline">+ Add Deadline</button>
+              <button type="button" class="btn primary sm" id="btn-schedule-add-deadline">+ Add Deadline</button>
             </div>
             <div class="countdown-cards-grid" id="schedule-countdown-cards"></div>
           </div>
@@ -440,11 +442,11 @@
                 <p class="panel-sub">Color-coded by YL3 subject and event type</p>
               </div>
               <div class="filter-pills" id="schedule-filter-pills">
-                <button class="pill active" data-evfilter="all">All</button>
-                <button class="pill" data-evfilter="exam">Exams</button>
-                <button class="pill" data-evfilter="class">Classes</button>
-                <button class="pill" data-evfilter="personal">Personal</button>
-                <button class="pill" data-evfilter="holiday">Holidays</button>
+                <button type="button" class="pill active" data-evfilter="all">All</button>
+                <button type="button" class="pill" data-evfilter="exam">Exams</button>
+                <button type="button" class="pill" data-evfilter="class">Classes</button>
+                <button type="button" class="pill" data-evfilter="personal">Personal</button>
+                <button type="button" class="pill" data-evfilter="holiday">Holidays</button>
               </div>
             </div>
             <div class="agenda-groups" id="schedule-agenda"></div>
@@ -467,17 +469,17 @@
           <div class="library-pane active" id="lib-pane-drive" role="tabpanel">
             <div class="view-toolbar">
               <div class="filter-pills" id="drive-filter-pills">
-                <button class="pill active" data-dfilter="all">All Files</button>
-                <button class="pill" data-dfilter="new">New Only</button>
-                <button class="pill" data-dfilter="Trans">Transes</button>
-                <button class="pill" data-dfilter="PPT / Slides">PPTs</button>
-                <button class="pill" data-dfilter="TOS / Exam">TOS / Exams</button>
-                <button class="pill" data-dfilter="Schedule">Schedules</button>
-                <button class="pill" data-dfilter="irrelevant">Irrelevant</button>
+                <button type="button" class="pill active" data-dfilter="all">All Files</button>
+                <button type="button" class="pill" data-dfilter="new">New Only</button>
+                <button type="button" class="pill" data-dfilter="Trans">Transes</button>
+                <button type="button" class="pill" data-dfilter="PPT / Slides">PPTs</button>
+                <button type="button" class="pill" data-dfilter="TOS / Exam">TOS / Exams</button>
+                <button type="button" class="pill" data-dfilter="Schedule">Schedules</button>
+                <button type="button" class="pill" data-dfilter="irrelevant">Irrelevant</button>
               </div>
               <div class="toolbar-inline">
-                <button class="btn secondary sm" id="btn-drive-select-all">Select Visible</button>
-                <input type="search" class="search-input" id="drive-search" placeholder="Filter Drive files or folders…" />
+                <button type="button" class="btn secondary sm" id="btn-drive-select-all">Select Visible</button>
+                <input type="search" class="search-input" id="drive-search" aria-label="Filter Drive files" placeholder="Filter Drive files or folders…" />
               </div>
             </div>
             <div class="drive-grid" id="drive-list"></div>
@@ -486,16 +488,16 @@
           <div class="library-pane" id="lib-pane-studio" role="tabpanel">
             <div class="view-toolbar">
               <div class="filter-pills" id="studio-filter-pills">
-                <button class="pill active" data-stfilter="all">All</button>
-                <button class="pill" data-stfilter="Study Trans PDF">Transes</button>
-                <button class="pill" data-stfilter="SGD Simulator">SGD</button>
-                <button class="pill" data-stfilter="Exam Prep PDF">Exam Prep</button>
-                <button class="pill" data-stfilter="Daily Digest">Digests</button>
+                <button type="button" class="pill active" data-stfilter="all">All</button>
+                <button type="button" class="pill" data-stfilter="Study Trans PDF">Transes</button>
+                <button type="button" class="pill" data-stfilter="SGD Simulator">SGD</button>
+                <button type="button" class="pill" data-stfilter="Exam Prep PDF">Exam Prep</button>
+                <button type="button" class="pill" data-stfilter="Daily Digest">Digests</button>
               </div>
               <div class="toolbar-inline">
-                <button class="btn secondary sm" id="btn-studio-select-all">Select Visible</button>
-                <input type="search" class="search-input sm" id="studio-search" placeholder="Filter local PDFs…" />
-                <button class="btn secondary sm" id="btn-studio-rescan">Rescan</button>
+                <button type="button" class="btn secondary sm" id="btn-studio-select-all">Select Visible</button>
+                <input type="search" class="search-input sm" id="studio-search" aria-label="Filter local PDFs" placeholder="Filter local PDFs…" />
+                <button type="button" class="btn secondary sm" id="btn-studio-rescan">Rescan</button>
               </div>
             </div>
             <div class="stack-list" id="studio-list"></div>
@@ -689,11 +691,11 @@
   </div>
 
   <!-- Add Task Modal -->
-  <div class="modal-backdrop hidden" id="task-modal" role="dialog" aria-modal="true" aria-label="New Task">
+  <div class="modal-backdrop hidden" id="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Add Today Task</h3>
-        <button class="icon-btn close-modal" data-close="task-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+        <h3 id="task-modal-title">Add Today Task</h3>
+        <button type="button" class="icon-btn close-modal" data-close="task-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <form id="modal-task-form" class="modal-form">
         <label>Task Title
@@ -738,11 +740,11 @@
   </div>
 
   <!-- Add Deadline Modal -->
-  <div class="modal-backdrop hidden" id="deadline-modal" role="dialog" aria-modal="true" aria-label="New Deadline">
+  <div class="modal-backdrop hidden" id="deadline-modal" role="dialog" aria-modal="true" aria-labelledby="deadline-modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Add Custom Exam / Deadline</h3>
-        <button class="icon-btn close-modal" data-close="deadline-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+        <h3 id="deadline-modal-title">Add Custom Exam / Deadline</h3>
+        <button type="button" class="icon-btn close-modal" data-close="deadline-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <form id="modal-deadline-form" class="modal-form">
         <label>Title
@@ -775,11 +777,11 @@
   </div>
 
   <!-- Guided Daily Plan / Evening Shutdown Modal -->
-  <div class="modal-backdrop hidden" id="ritual-modal" role="dialog" aria-modal="true" aria-label="Daily Plan & Shutdown">
+  <div class="modal-backdrop hidden" id="ritual-modal" role="dialog" aria-modal="true" aria-labelledby="ritual-modal-title">
     <div class="modal-card ritual-modal-card">
       <div class="modal-head">
-        <h3>Daily Ritual</h3>
-        <button class="icon-btn close-modal" data-close="ritual-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+        <h3 id="ritual-modal-title">Daily Ritual</h3>
+        <button type="button" class="icon-btn close-modal" data-close="ritual-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <div class="ritual-tabs" role="tablist">
         <button type="button" class="ritual-tab active" data-ritual-tab="morning" role="tab" aria-selected="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Morning Plan</span></button>
@@ -819,11 +821,11 @@
   </div>
 
   <!-- Note Modal -->
-  <div class="modal-backdrop hidden" id="note-modal" role="dialog" aria-modal="true" aria-label="Triage Note">
+  <div class="modal-backdrop hidden" id="note-modal" role="dialog" aria-modal="true" aria-labelledby="note-modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Item Note</h3>
-        <button class="icon-btn close-modal" data-close="note-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+        <h3 id="note-modal-title">Item Note</h3>
+        <button type="button" class="icon-btn close-modal" data-close="note-modal" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
       <form id="modal-note-form" class="modal-form">
         <p class="panel-sub" id="note-item-label"></p>
@@ -840,13 +842,13 @@
   <div class="bulk-bar hidden" id="bulk-bar" role="region" aria-label="Bulk Actions">
     <span class="bulk-count mono" id="bulk-count">0 selected</span>
     <div class="bulk-actions">
-      <button class="btn secondary sm" data-bulk="promote">→ Tasks</button>
-      <button class="btn secondary sm" data-bulk="irrelevant">Mark Irrelevant</button>
-      <button class="btn secondary sm" data-bulk="restore">Restore</button>
-      <button class="btn secondary sm" data-bulk="done">Done</button>
-      <button class="btn secondary sm" data-bulk="pin">Pin</button>
-      <button class="btn danger sm" data-bulk="delete">Delete</button>
-      <button class="btn ghost sm" id="bulk-clear-btn">Clear</button>
+      <button type="button" class="btn secondary sm" data-bulk="promote">→ Tasks</button>
+      <button type="button" class="btn secondary sm" data-bulk="irrelevant">Mark Irrelevant</button>
+      <button type="button" class="btn secondary sm" data-bulk="restore">Restore</button>
+      <button type="button" class="btn secondary sm" data-bulk="done">Done</button>
+      <button type="button" class="btn secondary sm" data-bulk="pin">Pin</button>
+      <button type="button" class="btn danger sm" data-bulk="delete">Delete</button>
+      <button type="button" class="btn ghost sm" id="bulk-clear-btn">Clear</button>
     </div>
   </div>
 
