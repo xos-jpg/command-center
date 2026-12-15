@@ -159,3 +159,85 @@ def test_desktop_shell_background_push_uses_no_window_without_detached_process(
     if getattr(subprocess, "DETACHED_PROCESS", 0):
         assert (flags & subprocess.DETACHED_PROCESS) == 0
     assert kwargs["stdin"] == subprocess.DEVNULL
+
+
+def test_start_server_uses_pythonw_with_hidden_startupinfo(tmp_path: pathlib.Path, monkeypatch) -> None:
+    scripts_dir = tmp_path / ".venv" / "Scripts"
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+    fake_pyw = scripts_dir / "pythonw.exe"
+    fake_pyw.write_text("", encoding="utf-8")
+
+    popen_calls: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        launcher.subprocess,
+        "Popen",
+        lambda cmd, **kwargs: popen_calls.append({"cmd": cmd, "kwargs": kwargs}),
+    )
+    monkeypatch.setattr(launcher, "is_server_ready", lambda timeout=2.0: True)
+    monkeypatch.setattr(launcher.time, "sleep", lambda _s: None)
+
+    launcher.start_server(tmp_path)
+
+    assert len(popen_calls) == 1
+    assert popen_calls[0]["cmd"][0] == str(fake_pyw)
+    assert popen_calls[0]["cmd"][1:4] == ["-m", "uvicorn", "server.app:app"]
+    kwargs = popen_calls[0]["kwargs"]
+    flags = int(kwargs["creationflags"])
+    assert (flags & getattr(subprocess, "CREATE_NO_WINDOW", 0)) == getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if getattr(subprocess, "DETACHED_PROCESS", 0):
+        assert (flags & subprocess.DETACHED_PROCESS) == 0
+    if hasattr(subprocess, "STARTUPINFO"):
+        si = kwargs["startupinfo"]
+        assert si is not None
+        assert si.wShowWindow == getattr(subprocess, "SW_HIDE", 0)
+
+
+def test_desktop_shell_background_push_prefers_pythonw(tmp_path: pathlib.Path, monkeypatch) -> None:
+    scripts_dir = tmp_path / ".venv" / "Scripts"
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+    fake_pyw = scripts_dir / "pythonw.exe"
+    fake_pyw.write_text("", encoding="utf-8")
+    sync_script = tmp_path / "collector" / "sync.py"
+    sync_script.parent.mkdir(parents=True, exist_ok=True)
+    sync_script.write_text("", encoding="utf-8")
+
+    monkeypatch.delenv("COMMAND_CENTER_DISABLE_AUTO_SYNC", raising=False)
+    monkeypatch.setattr(desktop_shell, "PROJECT_ROOT", tmp_path)
+
+    popen_calls: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        desktop_shell.subprocess,
+        "Popen",
+        lambda cmd, **kwargs: popen_calls.append({"cmd": cmd, "kwargs": kwargs}),
+    )
+
+    desktop_shell._trigger_background_push()
+    assert len(popen_calls) == 1
+    assert popen_calls[0]["cmd"][0] == str(fake_pyw)
+
+
+def test_workspace_cli_run_cli_raw_passes_no_window_flags(monkeypatch) -> None:
+    from collector import workspace_cli
+
+    run_calls: list[dict[str, object]] = []
+
+    class FakeCompleted:
+        returncode = 0
+        stdout = "[]"
+        stderr = ""
+
+    def fake_run(cmd, **kwargs):
+        run_calls.append({"cmd": cmd, "kwargs": kwargs})
+        return FakeCompleted()
+
+    monkeypatch.setattr(workspace_cli, "resolve_cli", lambda _name: "gmail.exe")
+    monkeypatch.setattr(workspace_cli.subprocess, "run", fake_run)
+
+    out = workspace_cli.run_cli_raw("gmail", "test@example.com", ["list"])
+    assert out == "[]"
+    assert len(run_calls) == 1
+    kwargs = run_calls[0]["kwargs"]
+    assert (int(kwargs["creationflags"]) & getattr(subprocess, "CREATE_NO_WINDOW", 0)) == getattr(
+        subprocess, "CREATE_NO_WINDOW", 0
+    )
+    assert kwargs["stdin"] == subprocess.DEVNULL

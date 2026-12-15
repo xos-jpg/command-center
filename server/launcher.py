@@ -34,6 +34,16 @@ def _no_window_flags(*, new_group: bool = False) -> int:
     return flags
 
 
+def _hidden_startupinfo() -> subprocess.STARTUPINFO | None:
+    """Return a STARTUPINFO configured to hide any child window on Windows."""
+    if not hasattr(subprocess, "STARTUPINFO"):
+        return None
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= getattr(subprocess, "STARTF_USESHOWWINDOW", 0)
+    si.wShowWindow = getattr(subprocess, "SW_HIDE", 0)
+    return si
+
+
 def _resolve_executables(project_root: pathlib.Path = PROJECT_ROOT) -> tuple[pathlib.Path, pathlib.Path]:
     """Resolve (python.exe, pythonw.exe) from .venv/Scripts, falling back to sys.executable."""
     scripts_dir = project_root / ".venv" / "Scripts"
@@ -93,6 +103,7 @@ def run_auto_sync(project_root: pathlib.Path = PROJECT_ROOT) -> None:
                 stdout=log_fh,
                 stderr=subprocess.STDOUT,
                 creationflags=_no_window_flags(),
+                startupinfo=_hidden_startupinfo(),
                 check=False,
             )
     except Exception as exc:
@@ -105,12 +116,12 @@ def start_server(project_root: pathlib.Path = PROJECT_ROOT) -> None:
     data_dir.mkdir(parents=True, exist_ok=True)
     out_log = data_dir / "server.out.log"
     err_log = data_dir / "server.err.log"
-    python_exe, _ = _resolve_executables(project_root)
+    _, pythonw_exe = _resolve_executables(project_root)
 
     with out_log.open("wb") as out_fh, err_log.open("wb") as err_fh:
         subprocess.Popen(
             [
-                str(python_exe),
+                str(pythonw_exe),
                 "-m",
                 "uvicorn",
                 "server.app:app",
@@ -125,6 +136,7 @@ def start_server(project_root: pathlib.Path = PROJECT_ROOT) -> None:
             stdout=out_fh,
             stderr=err_fh,
             creationflags=_no_window_flags(new_group=True),
+            startupinfo=_hidden_startupinfo(),
             close_fds=True,
         )
 
@@ -150,6 +162,7 @@ def launch_client(*, browser: bool = False, project_root: pathlib.Path = PROJECT
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             creationflags=_no_window_flags(new_group=True),
+            startupinfo=_hidden_startupinfo(),
             close_fds=True,
         )
         return

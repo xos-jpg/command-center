@@ -25,6 +25,20 @@ _CLI_FALLBACKS = {
 }
 
 
+def _no_window_kwargs() -> dict[str, Any]:
+    """Suppress console windows when invoked from a console-free pythonw.exe host."""
+    kwargs: dict[str, Any] = {
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        "stdin": subprocess.DEVNULL,
+    }
+    if hasattr(subprocess, "STARTUPINFO"):
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= getattr(subprocess, "STARTF_USESHOWWINDOW", 0)
+        si.wShowWindow = getattr(subprocess, "SW_HIDE", 0)
+        kwargs["startupinfo"] = si
+    return kwargs
+
+
 def resolve_cli(name: str) -> str:
     found = shutil.which(name)
     if found:
@@ -35,7 +49,7 @@ def resolve_cli(name: str) -> str:
             return str(exe_path)
     fb = _CLI_FALLBACKS.get(name, "")
     if fb and pathlib.Path(fb).exists():
-        subprocess.run([fb, "--version"], capture_output=True, text=True, check=False)
+        subprocess.run([fb, "--version"], capture_output=True, text=True, check=False, **_no_window_kwargs())
         found = shutil.which(name)
         if found:
             return found
@@ -64,6 +78,7 @@ def run_cli_raw(
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
+            **_no_window_kwargs(),
         )
         if proc.returncode == 0:
             return proc.stdout.strip()

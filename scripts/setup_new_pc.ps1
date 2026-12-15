@@ -89,6 +89,23 @@ if (-not $SkipShortcut) {
         }
         $Shortcut.Save()
         Write-Host "[OK] Created Desktop shortcut: $ShortcutPath" -ForegroundColor Green
+
+        $StartupShortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Command Center.lnk"
+        if (Test-Path $StartupShortcutPath) {
+            $StartupShortcut = $WshShell.CreateShortcut($StartupShortcutPath)
+            if ($StartupShortcut.TargetPath -match "powershell\.exe$") {
+                $startupIcon = $StartupShortcut.IconLocation
+                $StartupShortcut.TargetPath = $ShortcutTarget
+                $StartupShortcut.Arguments = "-m server.launcher"
+                $StartupShortcut.WorkingDirectory = $ProjectRoot
+                $StartupShortcut.Description = "Personal Command Center (silent launcher; auto-syncs on open & close)"
+                if ([string]::IsNullOrWhiteSpace($startupIcon) -or $startupIcon -eq ",0") {
+                    $StartupShortcut.IconLocation = "%SystemRoot%\System32\SHELL32.dll,17"
+                }
+                $StartupShortcut.Save()
+                Write-Host "[OK] Upgraded Startup shortcut: $StartupShortcutPath" -ForegroundColor Green
+            }
+        }
     } catch {
         Write-Host "[!] Could not create Desktop shortcut: $_" -ForegroundColor Yellow
     }

@@ -560,7 +560,9 @@ def _trigger_background_push() -> None:
     """Spawn a detached hidden background push when the desktop window closes."""
     if os.environ.get("COMMAND_CENTER_DISABLE_AUTO_SYNC") == "1":
         return
-    python_exe = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"
+    python_exe = PROJECT_ROOT / ".venv" / "Scripts" / "pythonw.exe"
+    if not python_exe.exists():
+        python_exe = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"
     if not python_exe.exists():
         python_exe = pathlib.Path(sys.executable)
     sync_script = PROJECT_ROOT / "collector" / "sync.py"
@@ -569,6 +571,11 @@ def _trigger_background_push() -> None:
     log_path = PROJECT_ROOT / "data" / "autosync.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    startupinfo = None
+    if hasattr(subprocess, "STARTUPINFO"):
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= getattr(subprocess, "STARTF_USESHOWWINDOW", 0)
+        startupinfo.wShowWindow = getattr(subprocess, "SW_HIDE", 0)
     try:
         with log_path.open("a", encoding="utf-8") as log_fh:
             subprocess.Popen(
@@ -578,6 +585,7 @@ def _trigger_background_push() -> None:
                 stdout=log_fh,
                 stderr=log_fh,
                 creationflags=flags,
+                startupinfo=startupinfo,
                 close_fds=True,
             )
     except Exception:
