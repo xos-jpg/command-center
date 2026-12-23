@@ -162,6 +162,13 @@ CREATE TABLE IF NOT EXISTS goal_tasks (
     completed_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS dismissed_goals (
+    source_type TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    dismissed_at TEXT NOT NULL,
+    PRIMARY KEY (source_type, source_id)
+);
+
 CREATE TABLE IF NOT EXISTS habits (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -279,6 +286,28 @@ class Database:
                 """,
                 rows,
             )
+        return len(rows)
+
+    def replace_emails_for_account(self, account: str, rows: list[dict[str, Any]]) -> int:
+        with self.connect() as conn:
+            conn.execute("DELETE FROM emails WHERE account = ?", (account,))
+            if rows:
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO emails (
+                        id, account, account_label, thread_id, sender_name, sender_email,
+                        subject, snippet, received_at, received_ts, is_unread, category,
+                        subject_tag, priority, priority_score, due_hint, gmail_url,
+                        labels_json, raw_synced_at
+                    ) VALUES (
+                        :id, :account, :account_label, :thread_id, :sender_name, :sender_email,
+                        :subject, :snippet, :received_at, :received_ts, :is_unread, :category,
+                        :subject_tag, :priority, :priority_score, :due_hint, :gmail_url,
+                        :labels_json, :raw_synced_at
+                    )
+                    """,
+                    rows,
+                )
         return len(rows)
 
     def replace_calendar_events(self, rows: list[dict[str, Any]]) -> int:
@@ -1144,8 +1173,24 @@ class Database:
         return next((g for g in self.list_goals() if g["id"] == goal_id), None)
 
     def delete_goal(self, goal_id: int) -> None:
+        now = now_manila_iso()
         with self.connect() as conn:
+            row = conn.execute(
+                "SELECT source_type, source_id FROM goals WHERE id = ?",
+                (goal_id,),
+            ).fetchone()
+            if row and row["source_type"] != "manual" and row["source_id"]:
+                conn.execute(
+                    """INSERT OR REPLACE INTO dismissed_goals (source_type, source_id, dismissed_at)
+                       VALUES (?, ?, ?)""",
+                    (str(row["source_type"]), str(row["source_id"]), now),
+                )
             conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
+
+    def get_dismissed_goal_sources(self) -> set[tuple[str, str]]:
+        with self.connect() as conn:
+            rows = conn.execute("SELECT source_type, source_id FROM dismissed_goals").fetchall()
+        return {(str(r["source_type"]), str(r["source_id"])) for r in rows}
 
     def add_goal_task(self, goal_id: int, title: str) -> dict[str, Any] | None:
         cleaned = title.strip()
@@ -1227,6 +1272,12 @@ class Database:
         """Idempotently create or update an auto-derived goal without overwriting user task state."""
         now = now_manila_iso()
         with self.connect() as conn:
+            dismissed = conn.execute(
+                "SELECT 1 FROM dismissed_goals WHERE source_type = ? AND source_id = ?",
+                (source_type, source_id),
+            ).fetchone()
+            if dismissed:
+                return 0
             existing = conn.execute(
                 "SELECT id FROM goals WHERE source_type = ? AND source_id = ?",
                 (source_type, source_id),

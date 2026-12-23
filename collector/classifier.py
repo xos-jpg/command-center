@@ -223,7 +223,13 @@ def classify_email(
         or "new material" in low_combined
     )
     is_prof = sender_email in config.professor_allowlist
-    has_urgent_kw = any(re.search(pat, low_combined) for pat in URGENT_EMAIL_PATTERNS)
+    is_policy_notice = (
+        "googleplay-noreply@google.com" in sender_email
+        or "upcoming changes to" in low_combined
+        or "terms of service" in low_combined
+        or "privacy policy" in low_combined
+    )
+    has_urgent_kw = (not is_policy_notice) and any(re.search(pat, low_combined) for pat in URGENT_EMAIL_PATTERNS)
 
     due_match = DUE_HINT_RE.search(f"{subject} {snippet}")
     due_hint = due_match.group(1).strip() if due_match else ""

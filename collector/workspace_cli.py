@@ -114,7 +114,7 @@ def fetch_gmail_messages(account: str) -> list[dict[str, Any]]:
     by_id: dict[str, dict[str, Any]] = {}
     queries = [
         ("in:inbox newer_than:14d -category:promotions -category:social", "35"),
-        ("is:unread newer_than:21d -category:promotions -category:social", "25"),
+        ("in:inbox is:unread newer_than:21d -category:promotions -category:social", "25"),
     ]
     for query, max_n in queries:
         items = run_cli_json("gmail", account, ["readonly", "read", query, "--max", max_n], timeout=90)

@@ -173,24 +173,36 @@ def run_sync(
             re_counts = reclassify_stored_rows(db, config)
             counts.update(re_counts)
         elif full and not local_only:
-            def _pull_gmail() -> tuple[list[dict], list[str]]:
-                rows: list[dict] = []
+            def _pull_gmail() -> tuple[dict[str, list[dict]], list[str]]:
+                by_account: dict[str, list[dict]] = {}
                 errs: list[str] = []
-                seen: set[str] = set()
-                for label, account in (("lcup", config.lcup_account), ("personal", config.personal_account)):
-                    try:
-                        msgs = fetch_gmail_messages(account)
-                        for msg in msgs:
-                            mid = str(msg.get("id") or "")
-                            if not mid or mid in seen:
-                                continue
-                            seen.add(mid)
-                            norm = classify_email(msg, account, label, config, now_iso)
-                            if norm is not None:
-                                rows.append(norm)
-                    except Exception as exc:
-                        errs.append(f"Gmail ({label}): {exc}")
-                return rows, errs
+
+                def _fetch_one_account(label: str, account: str) -> tuple[str, list[dict]]:
+                    msgs = fetch_gmail_messages(account)
+                    acct_rows: list[dict] = []
+                    seen: set[str] = set()
+                    for msg in msgs:
+                        mid = str(msg.get("id") or "")
+                        if not mid or mid in seen:
+                            continue
+                        seen.add(mid)
+                        norm = classify_email(msg, account, label, config, now_iso)
+                        if norm is not None:
+                            acct_rows.append(norm)
+                    return account, acct_rows
+
+                with ThreadPoolExecutor(max_workers=2) as gm_pool:
+                    futs = {
+                        gm_pool.submit(_fetch_one_account, label, account): (label, account)
+                        for label, account in (("lcup", config.lcup_account), ("personal", config.personal_account))
+                    }
+                    for fut, (label, account) in futs.items():
+                        try:
+                            acct, acct_rows = fut.result()
+                            by_account[acct] = acct_rows
+                        except Exception as exc:
+                            errs.append(f"Gmail ({label}): {exc}")
+                return by_account, errs
 
             def _pull_calendar() -> tuple[list[dict], list[str]]:
                 try:
@@ -226,15 +238,18 @@ def run_sync(
                 f_gm = pool.submit(_pull_gmail)
                 f_cal = pool.submit(_pull_calendar)
                 f_drv = pool.submit(_pull_drive)
-                email_rows, gm_errs = f_gm.result()
+                email_rows_by_account, gm_errs = f_gm.result()
                 ev_rows, cal_errs = f_cal.result()
                 drv_rows, drv_errs = f_drv.result()
 
             errors.extend(gm_errs)
             errors.extend(cal_errs)
             errors.extend(drv_errs)
-            if email_rows:
-                counts["emails"] = db.replace_emails(email_rows)
+            if email_rows_by_account:
+                total_emails = 0
+                for acct, acct_rows in email_rows_by_account.items():
+                    total_emails += db.replace_emails_for_account(acct, acct_rows)
+                counts["emails"] = total_emails
             if ev_rows:
                 counts["events"] = db.replace_calendar_events(ev_rows)
             if drv_rows:

@@ -1,13 +1,17 @@
 """Tests for Goals & Itemized Tasks feature (DB, deterministic deriver, FastAPI)."""
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
 from collector.goal_deriver import derive_goals_from_db
 from server.app import create_app
 from server.db import Database
+
+MANILA_TZ = ZoneInfo("Asia/Manila")
 
 
 def test_manual_goal_and_itemized_tasks_crud(tmp_path: Path) -> None:
@@ -45,6 +49,8 @@ def test_manual_goal_and_itemized_tasks_crud(tmp_path: Path) -> None:
 
 def test_deterministic_derivation_idempotent(tmp_path: Path) -> None:
     db = Database(tmp_path / "cc.db")
+    ref_now = datetime(2026, 12, 1, 9, 0, tzinfo=MANILA_TZ)
+    recent_ts = int(datetime(2026, 11, 29, 10, 0, tzinfo=MANILA_TZ).timestamp())
     db.create_deadline(
         title="Surgery LE2",
         subject_tag="Surgery",
@@ -54,8 +60,8 @@ def test_deterministic_derivation_idempotent(tmp_path: Path) -> None:
     with db.connect() as conn:
         conn.execute(
             """INSERT INTO emails (id, account, account_label, thread_id, subject, sender_name, sender_email, snippet,
-               received_at, received_ts, category, subject_tag, priority, priority_score, gmail_url, raw_synced_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               received_at, received_ts, is_unread, category, subject_tag, priority, priority_score, gmail_url, raw_synced_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 "em-1",
                 "lcup",
@@ -66,7 +72,8 @@ def test_deterministic_derivation_idempotent(tmp_path: Path) -> None:
                 "santos@lcup.edu.ph",
                 "Submit by Friday",
                 "2026-11-29T10:00:00+08:00",
-                1700000000,
+                recent_ts,
+                1,
                 "classroom",
                 "Pediatrics",
                 "high",
@@ -76,7 +83,7 @@ def test_deterministic_derivation_idempotent(tmp_path: Path) -> None:
             ),
         )
 
-    counts = derive_goals_from_db(db)
+    counts = derive_goals_from_db(db, now=ref_now)
     assert counts["deadline"] == 1
     assert counts["email"] == 1
 
@@ -91,11 +98,225 @@ def test_deterministic_derivation_idempotent(tmp_path: Path) -> None:
     first_task = surg_goal["tasks"][0]
     db.update_goal_task(surg_goal["id"], first_task["id"], completed=True)
 
-    derive_goals_from_db(db)
+    derive_goals_from_db(db, now=ref_now)
     goals_after = db.list_goals()
     surg_after = next(g for g in goals_after if g["source_type"] == "deadline")
     assert surg_after["completed_tasks"] == 1
     assert surg_after["total_tasks"] == 5
+
+
+def test_derivation_skips_past_stale_read_noise_and_deleted_goals(tmp_path: Path) -> None:
+    db = Database(tmp_path / "cc.db")
+    ref_now = datetime(2026, 12, 24, 2, 0, tzinfo=MANILA_TZ)
+
+    # Past deadline vs upcoming deadline
+    db.create_deadline(title="Past LE1", subject_tag="IM", target_iso="2026-12-10", kind="exam")
+    db.create_deadline(title="Upcoming LE4", subject_tag="OB-GYN", target_iso="2026-12-30", kind="exam")
+
+    # Past calendar event vs upcoming calendar event
+    past_ev_ts = int(datetime(2026, 12, 18, 9, 0, tzinfo=MANILA_TZ).timestamp())
+    future_ev_ts = int(datetime(2026, 12, 28, 9, 0, tzinfo=MANILA_TZ).timestamp())
+    db.replace_calendar_events(
+        [
+            {
+                "id": "cal::past-exam",
+                "calendar_id": "cal",
+                "calendar_name": "YL3",
+                "title": "Past Quiz",
+                "description": "",
+                "location": "",
+                "start_iso": "2026-12-18T09:00:00+08:00",
+                "end_iso": "2026-12-18T10:00:00+08:00",
+                "start_ts": past_ev_ts,
+                "is_all_day": 0,
+                "event_type": "exam",
+                "subject_tag": "OB-GYN",
+                "html_link": "",
+                "raw_synced_at": ref_now.isoformat(),
+            },
+            {
+                "id": "cal::future-sgd",
+                "calendar_id": "cal",
+                "calendar_name": "YL3",
+                "title": "OB-GYN SGD Case 7",
+                "description": "",
+                "location": "",
+                "start_iso": "2026-12-28T09:00:00+08:00",
+                "end_iso": "2026-12-28T11:00:00+08:00",
+                "start_ts": future_ev_ts,
+                "is_all_day": 0,
+                "event_type": "class",
+                "subject_tag": "OB-GYN",
+                "html_link": "",
+                "raw_synced_at": ref_now.isoformat(),
+            },
+        ]
+    )
+
+    old_ts = int(datetime(2026, 12, 11, 10, 0, tzinfo=MANILA_TZ).timestamp())
+    past_due_ts = int(datetime(2026, 12, 20, 10, 0, tzinfo=MANILA_TZ).timestamp())
+    fresh_ts = int(datetime(2026, 12, 24, 1, 17, tzinfo=MANILA_TZ).timestamp())
+
+    db.replace_emails(
+        [
+            # 1. Stale 13-day-old classroom email -> skip
+            {
+                "id": "em-stale",
+                "account": "lcup@example.com",
+                "account_label": "lcup",
+                "thread_id": "t1",
+                "sender_name": "Google Classroom",
+                "sender_email": "no-reply@classroom.google.com",
+                "subject": 'New announcement: "Review OB Manual"',
+                "snippet": "Review before class",
+                "received_at": "2026-12-11T10:00:00+08:00",
+                "received_ts": old_ts,
+                "is_unread": 1,
+                "category": "Classroom",
+                "subject_tag": "OB-GYN",
+                "priority": "high",
+                "priority_score": 71,
+                "due_hint": "",
+                "gmail_url": "https://mail.google.com/1",
+                "labels_json": '["UNREAD"]',
+                "raw_synced_at": ref_now.isoformat(),
+            },
+            # 2. Recent email whose Due tomorrow has already passed (Dec 20 + 1 = Dec 21 < Dec 24) -> skip
+            {
+                "id": "em-past-due",
+                "account": "lcup@example.com",
+                "account_label": "lcup",
+                "thread_id": "t2",
+                "sender_name": "Google Classroom",
+                "sender_email": "no-reply@classroom.google.com",
+                "subject": 'Due tomorrow: "Old Lab Worksheet"',
+                "snippet": "Due tomorrow",
+                "received_at": "2026-12-20T10:00:00+08:00",
+                "received_ts": past_due_ts,
+                "is_unread": 1,
+                "category": "Classroom",
+                "subject_tag": "ResMed",
+                "priority": "high",
+                "priority_score": 86,
+                "due_hint": "Due tomorrow",
+                "gmail_url": "https://mail.google.com/2",
+                "labels_json": '["UNREAD"]',
+                "raw_synced_at": ref_now.isoformat(),
+            },
+            # 3. Recent already-read email -> skip
+            {
+                "id": "em-read",
+                "account": "lcup@example.com",
+                "account_label": "lcup",
+                "thread_id": "t3",
+                "sender_name": "Prof",
+                "sender_email": "prof@email.lcup.edu.ph",
+                "subject": "Re: Exam Coverage",
+                "snippet": "Thanks",
+                "received_at": "2026-12-24T01:17:00+08:00",
+                "received_ts": fresh_ts,
+                "is_unread": 0,
+                "category": "Urgent",
+                "subject_tag": "OB-GYN",
+                "priority": "high",
+                "priority_score": 70,
+                "due_hint": "",
+                "gmail_url": "https://mail.google.com/3",
+                "labels_json": "[]",
+                "raw_synced_at": ref_now.isoformat(),
+            },
+            # 4. Recent non-actionable Google Play notice -> skip
+            {
+                "id": "em-gplay",
+                "account": "lcup@example.com",
+                "account_label": "lcup",
+                "thread_id": "t4",
+                "sender_name": "Google Play",
+                "sender_email": "googleplay-noreply@google.com",
+                "subject": "Upcoming changes to Google Play purchase verification",
+                "snippet": "Notice",
+                "received_at": "2026-12-24T01:17:00+08:00",
+                "received_ts": fresh_ts,
+                "is_unread": 1,
+                "category": "Urgent",
+                "subject_tag": "General",
+                "priority": "high",
+                "priority_score": 75,
+                "due_hint": "",
+                "gmail_url": "https://mail.google.com/4",
+                "labels_json": '["UNREAD"]',
+                "raw_synced_at": ref_now.isoformat(),
+            },
+            # 5. Fresh unread actionable email -> KEEP
+            {
+                "id": "em-fresh",
+                "account": "personal@example.com",
+                "account_label": "personal",
+                "thread_id": "t5",
+                "sender_name": "Vince",
+                "sender_email": "tan.vincentchristian@gmail.com",
+                "subject": "Updated OB-GYN Study Schedule & Evening Light Reading Topics",
+                "snippet": "Schedule for this week",
+                "received_at": "2026-12-24T01:17:00+08:00",
+                "received_ts": fresh_ts,
+                "is_unread": 1,
+                "category": "Urgent",
+                "subject_tag": "OB-GYN",
+                "priority": "high",
+                "priority_score": 75,
+                "due_hint": "Due Dec 29",
+                "gmail_url": "https://mail.google.com/5",
+                "labels_json": '["UNREAD"]',
+                "raw_synced_at": ref_now.isoformat(),
+            },
+        ]
+    )
+
+    counts = derive_goals_from_db(db, now=ref_now)
+    assert counts == {"deadline": 1, "exam": 1, "email": 1}
+
+    goals = db.list_goals()
+    titles = {g["title"] for g in goals}
+    assert titles == {
+        "Prepare: Upcoming LE4",
+        "Prepare: OB-GYN SGD Case 7",
+        "Updated OB-GYN Study Schedule & Evening Light Reading Topics",
+    }
+    email_goal = next(g for g in goals if g["source_type"] == "email")
+    assert email_goal["target_iso"] == "2026-12-29"
+
+    # Deleting a derived goal must dismiss it permanently so re-deriving does NOT resurrect it
+    db.delete_goal(email_goal["id"])
+    counts_after = derive_goals_from_db(db, now=ref_now)
+    assert counts_after["email"] == 0
+    assert all(g["source_id"] != "em:em-fresh" for g in db.list_goals())
+
+
+def test_replace_emails_for_account_preserves_other_account(tmp_path: Path) -> None:
+    db = Database(tmp_path / "cc.db")
+    base = {
+        "thread_id": "th",
+        "sender_name": "Sender",
+        "sender_email": "s@example.com",
+        "subject": "Subj",
+        "snippet": "Snip",
+        "received_at": "2026-12-24T01:00:00+08:00",
+        "received_ts": 1798045200,
+        "is_unread": 1,
+        "category": "Med School",
+        "subject_tag": "General",
+        "priority": "medium",
+        "priority_score": 50,
+        "due_hint": "",
+        "gmail_url": "https://mail.google.com/x",
+        "labels_json": "[]",
+        "raw_synced_at": "2026-12-24T01:00:00+08:00",
+    }
+    db.replace_emails_for_account("lcup@example.com", [{**base, "id": "l1", "account": "lcup@example.com", "account_label": "lcup"}])
+    db.replace_emails_for_account("pers@example.com", [{**base, "id": "p1", "account": "pers@example.com", "account_label": "personal"}])
+    db.replace_emails_for_account("lcup@example.com", [{**base, "id": "l2", "account": "lcup@example.com", "account_label": "lcup"}])
+    ids = {e["id"] for e in db.get_all_items()["emails"]}
+    assert ids == {"l2", "p1"}
 
 
 def test_goals_api_endpoints(tmp_path: Path) -> None:

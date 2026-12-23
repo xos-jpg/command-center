@@ -226,7 +226,14 @@
     try {
       await loadData();
       playSound("confirm");
-      toast("Dashboard refreshed");
+      const ls = state.data?.meta?.last_sync;
+      const syncTs = ls ? Date.parse(ls.completed_at || ls.started_at || "") : NaN;
+      const staleHours = Number.isFinite(syncTs) ? (Date.now() - syncTs) / 3600000 : Infinity;
+      if (staleHours >= 18) {
+        toast(`Reloaded local DB · Last Google sync ${relativeTime(ls?.completed_at || ls?.started_at)} (run Antigravity sync for new emails)`);
+      } else {
+        toast("Dashboard refreshed");
+      }
     } catch (err) {
       toast(`Refresh failed: ${err.message}`);
     } finally {
@@ -598,8 +605,16 @@
     const stText = document.getElementById("sync-status-text");
     const stMeta = document.getElementById("sync-meta-text");
     if (ls) {
-      dot.classList.toggle("warn", ls.status !== "success");
-      stText.textContent = ls.status === "success" ? `Synced ${relativeTime(ls.completed_at || ls.started_at)}` : `Sync: ${ls.status}`;
+      const syncTs = Date.parse(ls.completed_at || ls.started_at || "");
+      const isStale = Number.isFinite(syncTs) && (Date.now() - syncTs) >= 18 * 3600 * 1000;
+      dot.classList.toggle("warn", ls.status !== "success" || isStale);
+      if (ls.status !== "success") {
+        stText.textContent = `Sync: ${ls.status}`;
+      } else if (isStale) {
+        stText.textContent = `Stale · ${relativeTime(ls.completed_at || ls.started_at)}`;
+      } else {
+        stText.textContent = `Synced ${relativeTime(ls.completed_at || ls.started_at)}`;
+      }
       stMeta.textContent = `${d.emails.length} emails · ${d.events.length} events · ${d.drive_files.length} files`;
     } else {
       dot.classList.add("warn");
@@ -1758,7 +1773,13 @@
       renderGoals();
       populatePomoTaskSelects();
       renderPomoUI();
-      toast("Goals synced from deadlines & emails");
+      const d = payload.derived || {};
+      const totalDerived = (d.deadline || 0) + (d.exam || 0) + (d.email || 0);
+      toast(
+        totalDerived > 0
+          ? `Synced ${totalDerived} active goal${totalDerived === 1 ? "" : "s"} from upcoming deadlines & recent emails`
+          : "No new upcoming deadlines or recent actionable emails"
+      );
     } catch (err) {
       toast(`Could not sync goals: ${err.message}`);
     }
