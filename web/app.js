@@ -583,20 +583,28 @@
     updateCountdowns();
   }
 
+  function setNavBadge(id, count) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = Number(count) || 0;
+    el.textContent = String(n);
+    el.classList.toggle("hidden", n === 0);
+  }
+
   function renderSidebar() {
     const d = state.data;
     const activeEmails = filteredEmails().filter((e) => !e.triage?.done && !isHiddenOrIrrelevant(e) && !isSnoozed(e));
     const urgentCount = activeEmails.filter((e) => e.category === "Urgent" || e.category === "Classroom" || e.priority === "high").length;
     const newDrive = filteredDrive().filter((f) => f.is_new && !f.triage?.done && !isHiddenOrIrrelevant(f)).length;
 
-    document.getElementById("badge-urgent").textContent = urgentCount;
-    document.getElementById("badge-today").textContent = d.meta?.counts?.today_events_count ?? 0;
-    document.getElementById("badge-drive-new").textContent = newDrive;
+    setNavBadge("badge-urgent", urgentCount);
+    setNavBadge("badge-today", d.meta?.counts?.today_events_count ?? 0);
+    setNavBadge("badge-drive-new", newDrive);
 
     const subjEl = document.getElementById("sidebar-subjects");
     subjEl.innerHTML = (d.subjects || [])
       .map(
-        (s) => `<button class="subj-chip-mini" data-subj-jump="${escapeHtml(s.name)}" style="border-left:3px solid ${escapeHtml(s.theme?.tint_border || "#475569")}">${escapeHtml(s.name)}</button>`
+        (s) => `<button class="subj-chip-mini" data-subj-jump="${escapeHtml(s.name)}"><span class="subj-dot" style="background:${escapeHtml(s.theme?.tint_border || "#475569")}"></span>${escapeHtml(s.name)}</button>`
       )
       .join("");
 
@@ -872,7 +880,7 @@
       {
         label: "Focus Today",
         val: `${c.focus_minutes_today}m`,
-        sub: `${c.focus_streak_days}-day streak · ${c.open_tasks_count} open tasks`,
+        sub: `${c.focus_streak_days}d streak · ${c.open_tasks_count} open`,
         jump: "focus",
       },
     ];
@@ -1401,8 +1409,7 @@
 
   function renderDrive() {
     const allDrive = filteredDrive();
-    const libDriveCount = document.getElementById("lib-count-drive");
-    if (libDriveCount) libDriveCount.textContent = String(allDrive.filter((df) => !df.triage?.irrelevant).length);
+    setNavBadge("lib-count-drive", allDrive.filter((df) => !df.triage?.irrelevant).length);
 
     document.querySelectorAll("#drive-filter-pills .pill[data-dfilter]").forEach((pill) => {
       const f = pill.dataset.dfilter;
@@ -1599,8 +1606,7 @@
 
   function renderStudioAndFocus() {
     const allStudio = (state.data.studio_artifacts || []).filter((st) => !isHiddenOrIrrelevant(st));
-    const libStudioCount = document.getElementById("lib-count-studio");
-    if (libStudioCount) libStudioCount.textContent = String(allStudio.length);
+    setNavBadge("lib-count-studio", allStudio.length);
 
     document.querySelectorAll("#studio-filter-pills .pill[data-stfilter]").forEach((pill) => {
       const f = pill.dataset.stfilter;
@@ -1688,8 +1694,7 @@
   function renderGoals() {
     const goals = state.data?.goals || [];
     const activeCount = goals.filter((g) => g.status === "active").length;
-    const badge = document.getElementById("badge-goals");
-    if (badge) badge.textContent = String(activeCount);
+    setNavBadge("badge-goals", activeCount);
 
     const container = document.getElementById("goals-list");
     if (!container) return;
@@ -3195,7 +3200,7 @@
     }
 
     if (p.phase === "running") {
-      document.title = `${timeStr} · ${isBreak ? "Break" : p.subject} — Mission Control`;
+      document.title = `${timeStr} · ${isBreak ? "Break" : p.subject} — Command Center`;
     } else {
       document.title = DEFAULT_DOC_TITLE;
     }
@@ -3905,7 +3910,7 @@
     const win = await window.documentPictureInPicture.requestWindow({ width: 306, height: 198 });
     state.pomo.pipWindow = win;
     const doc = win.document;
-    doc.title = "Focus Timer — Mission Control";
+    doc.title = "Focus Timer — Command Center";
     const fontLinks = Array.from(document.querySelectorAll('head link[href*="fonts.g"]'))
       .map((el) => el.outerHTML)
       .join("\n");
@@ -4197,7 +4202,7 @@
       { type: "view", title: "Go to Morning Brief", subtitle: "Overview", action: () => switchView("overview") },
       { type: "view", title: "Go to Inbox & Classroom", subtitle: "Email triage", action: () => switchView("inbox") },
       { type: "view", title: "Go to Schedule & Exams", subtitle: "Calendar & countdowns", action: () => switchView("schedule") },
-      { type: "view", title: "Go to Study Library — Drive Radar", subtitle: "New & watched files", action: () => switchView("drive") },
+      { type: "view", title: "Go to Study Library — Drive Files", subtitle: "New & watched files", action: () => switchView("drive") },
       { type: "view", title: "Go to Study Library — Med Studio", subtitle: "Local PDFs & transes", action: () => switchView("studio") },
       { type: "view", title: "Go to Focus & Goals", subtitle: "Pomodoro, goals & analytics", action: () => switchView("focus") },
       { type: "view", title: "Go to YL3 Subject Hub", subtitle: "Cross-source subject dossier", action: () => switchView("subjects") },

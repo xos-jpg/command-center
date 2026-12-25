@@ -76,7 +76,7 @@
           </svg>
         </div>
         <div class="brand-text">
-          <span class="brand-title">Mission Control</span>
+          <span class="brand-title">Command Center</span>
           <span class="brand-sub">LCUP YL3 · Personal</span>
         </div>
       </div>
@@ -91,25 +91,25 @@
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg></span>
           <span>Inbox &amp; Classroom</span>
           <kbd class="nav-kbd">2</kbd>
-          <span class="nav-badge" id="badge-urgent">0</span>
+          <span class="nav-badge hidden" id="badge-urgent">0</span>
         </button>
         <button type="button" class="nav-item" data-view="schedule">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
           <span>Schedule &amp; Exams</span>
           <kbd class="nav-kbd">3</kbd>
-          <span class="nav-badge subtle" id="badge-today">0</span>
+          <span class="nav-badge subtle hidden" id="badge-today">0</span>
         </button>
         <button type="button" class="nav-item" data-view="library">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
           <span>Study Library</span>
           <kbd class="nav-kbd">4</kbd>
-          <span class="nav-badge accent" id="badge-drive-new">0</span>
+          <span class="nav-badge accent hidden" id="badge-drive-new">0</span>
         </button>
         <button type="button" class="nav-item" data-view="focus">
           <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span>Focus &amp; Goals</span>
           <kbd class="nav-kbd">5</kbd>
-          <span class="nav-badge subtle" id="badge-goals">0</span>
+          <span class="nav-badge subtle hidden" id="badge-goals">0</span>
         </button>
       </nav>
 
@@ -416,7 +416,7 @@
             </div>
             <div class="toolbar-inline">
               <button type="button" class="btn secondary sm" id="btn-inbox-select-all">Select Visible</button>
-              <input type="search" class="search-input" id="inbox-search" aria-label="Filter emails" placeholder="Filter emails by sender, subject, keyword…" />
+              <input type="search" class="search-input" id="inbox-search" aria-label="Filter emails" placeholder="Filter emails…" />
             </div>
           </div>
           <div class="stack-list" id="inbox-list"></div>
@@ -428,7 +428,6 @@
             <div class="panel-header">
               <div>
                 <h2>Countdowns &amp; Milestones</h2>
-                <p class="panel-sub">Calendar exams + custom deadlines</p>
               </div>
               <button type="button" class="btn primary sm" id="btn-schedule-add-deadline">+ Add Deadline</button>
             </div>
@@ -439,7 +438,6 @@
             <div class="panel-header">
               <div>
                 <h2>Upcoming Agenda (45 Days)</h2>
-                <p class="panel-sub">Color-coded by YL3 subject and event type</p>
               </div>
               <div class="filter-pills" id="schedule-filter-pills">
                 <button type="button" class="pill active" data-evfilter="all">All</button>
@@ -453,16 +451,16 @@
           </div>
         </section>
 
-        <!-- View 4: Study Library (Drive Radar + Med Studio) -->
+        <!-- View 4: Study Library (Drive Files + Med Studio) -->
         <section class="view" id="view-library">
           <div class="library-tabs" role="tablist" aria-label="Study Library Sections">
             <button type="button" class="library-tab active" data-lib-tab="drive" role="tab" aria-selected="true">
-              <span>Drive Radar</span>
-              <span class="lib-tab-count mono" id="lib-count-drive">0</span>
+              <span>Drive Files</span>
+              <span class="lib-tab-count mono hidden" id="lib-count-drive">0</span>
             </button>
             <button type="button" class="library-tab" data-lib-tab="studio" role="tab" aria-selected="false">
               <span>Med Studio</span>
-              <span class="lib-tab-count mono" id="lib-count-studio">0</span>
+              <span class="lib-tab-count mono hidden" id="lib-count-studio">0</span>
             </button>
           </div>
 
@@ -616,14 +614,13 @@
                 <div class="panel-header">
                   <div>
                     <h2>Goals &amp; Itemized Tasks</h2>
-                    <p class="panel-sub">Auto-derived from deadlines, exams, and urgent emails, plus your manual goals</p>
                   </div>
                   <div class="toolbar-inline">
                     <button type="button" class="btn secondary sm" id="btn-derive-goals">Sync from Deadlines &amp; Emails</button>
                   </div>
                 </div>
                 <form id="goal-create-form" class="goal-create-form">
-                  <input type="text" id="goal-title-input" placeholder="New goal title (e.g., Master Cardiology LE2)" required />
+                  <input type="text" id="goal-title-input" placeholder="New goal title…" required />
                   <select id="goal-subject-input" aria-label="Goal Subject"></select>
                   <select id="goal-playbook-input" aria-label="Study Playbook">
                     <option value="exam_70_30" selected>Exam Prep (70/30 QBank + Rapid Review)</option>
