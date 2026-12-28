@@ -78,6 +78,8 @@ def load_studio_config(studio_root: pathlib.Path | str = DEFAULT_STUDIO_ROOT) ->
         watched.append({"account": personal, "account_label": "personal", "folder_id": personal_src["tos_folder_id"], "label": "TOS & Exam Specs", "subject": "General"})
     if raw.get("vt_med_yl3_folder_id"):
         watched.append({"account": personal, "account_label": "personal", "folder_id": raw["vt_med_yl3_folder_id"], "label": "VT Med YL3 Studio", "subject": "General"})
+    if raw.get("vt_references_folder_id"):
+        watched.append({"account": personal, "account_label": "personal", "folder_id": raw["vt_references_folder_id"], "label": "VT References", "subject": "General"})
     if lcup_src.get("yl3_schedule_folder_id"):
         watched.append({"account": lcup, "account_label": "lcup", "folder_id": lcup_src["yl3_schedule_folder_id"], "label": "YL3 Schedule", "subject": "General"})
     if lcup_src.get("yl3_trans_folder_id"):

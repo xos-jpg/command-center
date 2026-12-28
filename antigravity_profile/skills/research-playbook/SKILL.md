@@ -103,6 +103,15 @@ Use [references/report-structure.md](references/report-structure.md) for the ful
 - Keep confidential documents and company details out of web searches unless the user says otherwise.
 - Say what the research cannot show. Match the confidence of the wording to the quality of the evidence.
 
+### Qualitative Transcript & Deliverable Hygiene
+- **Scrub third-party institutions alongside personal PII**: In qualitative transcripts, replace not only participant/interviewer names and sensitive clinical details, but also **external schools, hospitals, or employers** other than the approved study site with generic placeholders (e.g., `[other university]`, `[other hospital]`), and include them in automated PII audit patterns.
+- **No per-file compliance or fidelity bloat**: Keep transcript titles clean (omit internal pipeline labels like `"Uniform"` or `"Fidelity Tag"`), omit per-file `"Data Integrity & Anonymization Audit"` sections, and avoid repeating privacy statutes (e.g., `RA 10173`) or `"100% verbatim"` claims on every transcript header, table note, or section heading—state ethics/privacy governance once in the Methods/Ethics section and formal REC forms.
+- **Do not hard-code unfinalized ethics/submission actions**: Never state that REC amendments, final reports, or data-destruction schedules have been filed or are "pending disposition" until the user confirms the filing is finalized and sent.
+- **Keep institutional rubric prompts out of literal headings**: Treat template cues (e.g., OVPRI TIOC/SEC prompts) as paragraph-flow guides rather than literal subheadings, and commit explicitly to *Theoretical* vs. *Conceptual Framework* based on whether established named theories anchor the study.
+- **Cohesive prose in Recommendations & accurate Methodological Lessons**: Weave provenance (participant-derived vs. literature-informed) naturally into flowing prose instead of bracketed prefixes (`[Participant-Derived: ...]`). Never imply the research team skipped pre-launch steps they performed or recommend unplanned procedures (e.g., post-hoc member checking in reflexive TA) as missed steps.
+- **Explicit 5-dimension Information Power appraisal**: When invoking Malterud et al. (2016) for qualitative sample adequacy, explicitly appraise all five dimensions (study aim, sample specificity, established theory, quality of dialogue, analysis strategy) rather than citing it in one sentence.
+- **Platform-accurate privacy phrasing**: Describe Google Meet sessions as *invite-only* (host-admitted), not *password-protected*.
+
 ## Local Environment & Integrations (Windows / Antigravity)
 
 - **Python invocation**: Always run `citation_check.py` with `C:\Users\vince\.gemini\antigravity\scratch\command-center\.venv\Scripts\python.exe` (never bare `python` on Windows).

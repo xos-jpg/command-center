@@ -25,7 +25,7 @@ Mounted locally via Google Drive for Desktop at `G:\My Drive\AGY-Bridge\`:
 
 | Surface | Models | Meter / Context | Best For |
 | :--- | :--- | :--- | :--- |
-| **Antigravity** | Hydrogen, Neon, Carbon + **Orchestrator** | `5h` + weekly · `512K` context | Code edits, refactors, tests, terminal, LCUP PDF builds |
+| **Antigravity** | Helium, Hydrogen, Neon, Carbon + **Orchestrator** | `5h` + weekly · `512K` context | Code edits, refactors, tests, terminal, LCUP PDF builds |
 | **Gemini app Chat & Tasks** | Hydrogen, Neon | Separate `5h` + weekly · `1M` context | Scheduled repo/pricing audits (`AGY-Bridge/mirrors/`), architecture reviews, planning, long-doc synthesis |
 | **AI Studio web** | Hydrogen, Neon | Separate daily quota | One-off prompt testing, large-context reads |
 | **Gemini API (`GEMINI_API_KEY`)** | Hydrogen, Neon, Carbon | Separate AI Pro `$10/mo` credit (`Batch/Flex` = 50% off) | Hands-off `gemini-api` CLI scripts, bulk PubMed/PDF screening (use paid key, not free tier, for private drafts) |
@@ -96,7 +96,7 @@ Paste at the start of a multi-file refactor/feature session with Orchestrator ON
 Planner rules for this session:
 1. Read only the files the task needs. Keep context lean and prefix stable.
 2. Write PLAN.md (or an Implementation Plan): goal, files to touch, atomic steps, tests, and exit criteria.
-3. Hand edits, builds, and test runs to the Hydrogen executor.
+3. Hand edits, builds, and test runs to the Helium (or Hydrogen) executor.
 4. Review executor output against the plan, patch only what fails, then verify.
 5. After each milestone, prompt me to run /compact and list what to preserve (decisions, paths, failing tests).
 ```

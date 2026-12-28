@@ -35,6 +35,8 @@
 - Respect asymmetric Google account defaults and pass `AGY_ACCOUNT=<email>` when switching:
   - `gmail`: defaults to LCUP (`vincentchristian.tan@email.lcup.edu.ph`).
   - `gdrive`, `gcalendar`, `gdocs`, `gsheets`, `gslides`: default/connect to Personal (`tan.vincentchristian@gmail.com`).
+- **Windows PowerShell 5.1 Inline-Python Invariant**: Pipe multi-line or `<`/`>`-containing Python snippets via single-quoted here-string (`@' ... '@ | & $py -`) instead of `python -c "..."` to prevent PowerShell redirection and quote-escaping failures.
+- **Playwright Local Chrome Fallback**: When browser automation hits embedded webview Blob download or file-size limits during authenticated site extraction, extract via local Playwright with `channel="chrome"` instead of fragile DOM-copy loops.
 
 ## 7. Quota / Usage Impact Indicators (`grill-me` & Plans)
 - **Honesty boundary**: Agents cannot read live Antigravity account quota `%` or credit balances. If Vince asks for live remaining quota, point him to `/usage` (or `/quota`) and `/credits`.
@@ -47,7 +49,8 @@
 - **Parallel batching & subagent tiering**: Batch independent read-only tool calls in one turn to minimize history-resend round-trips; default `research`, `browser`, and bulk workers to `flash` or `flash_lite`.
 - **Targeted reads & capped output**: Never dump entire large files or unpruned directory trees; use `StartLine`/`EndLine`, targeted searches, surgical edits, and capped PowerShell outputs (`Select-Object -First 30`).
 - **Deterministic script-first**: Run local Python/PowerShell/SQLite (`books.sqlite` FTS5, regex, scripts) for parsing, filtering, and bulk transforms instead of burning agent turns.
-- **Thread hygiene & cache stability**: Keep the model prefix stable within a session (avoid mid-session model switching); proactively nudge `/compact` after milestones, `/btw` for side questions, or a fresh chat for a new topic; never invoke `/swarm` or `/boost` unless explicitly requested.
+- **Free-Tier Gemini Bulk Pipeline Pattern**: For bulk LLM processing scripts on `GEMINI_API_KEY`, use a thread-safe `ModelRotator` separating permanent daily-quota exhaustion (`PerDay`/`RequestsPerDay`) from per-minute `429` round-robin across verified models (`gemini-3.5-flash-lite`, `gemini-4-hydrogen`, `gemini-3.5-flash`, `gemini-3.8-flash`), chapter/item-level concurrency, large batches (`40–45`), progressive retry tightening, and atomic per-item JSON checkpoints (`os.replace`) for restart resilience.
+- **Thread hygiene & cache stability**: Prefer **Gemini Helium** over Hydrogen for Light/fast coding & Orchestrator executor turns (faster, fewer output tokens); keep the model prefix stable within a session (avoid mid-session model switching); proactively nudge `/compact` after milestones, `/btw` for side questions, or a fresh chat for a new topic; never invoke `/swarm` or `/boost` unless explicitly requested.
 - **2-way `AGY-Bridge/` offloading (Personal Drive — `tan.vincentchristian@gmail.com`, mounted at `G:\My Drive\AGY-Bridge\`)**: Split work across separate Gemini 4 meters (Gemini app Chat/Tasks, NotebookLM, AI Studio `$10/mo` API credit + Batch/Flex) using:
   - `AGY-Bridge/`: `1p10GnjjjZ1PSultJobqq-sTGnnB0-sur`
   - `AGY-Bridge/mirrors/`: Lean 1-way code mirrors (`sync-to-drive.ps1`) + `_from_gemini/` staging inbox (`merge-from-gemini.ps1`) for Gemini app Tasks

@@ -26,6 +26,7 @@ In a fresh PowerShell session where `gmail`, `gcalendar`, or `gdrive` is not yet
 
 ## 3. Drive Hierarchy & Single Source of Truth
 - **Personal deliverables root**: `VT/01_Med_YL3/<Subject>/` with subfolders `01_Pre-Read Transes`, `02_Lecture Transes`, `03_SGD Simulator`, and `04_Exams`.
+- **Personal general references root**: `VT/00_References/` (`vt_references_folder_id` — sits directly under `VT/`, outside `01_Med_YL3/`, holding TOS, Compiled Batch Transes, Calendars, Prof slides, `PLE_REAP_Condensed_Clinical`, and `PLE_REAP_Full_Markdown`).
 - **LCUP school account**: Holds Batch 2028 transes, PPTs, medical textbooks, schedules, and old exams/quizzes.
 - **Never hardcode volatile Drive folder IDs**: Read live folder IDs, subject mappings, calendar patterns, and professor allowlists/denylists directly from `C:\Users\vince\.gemini\antigravity\scratch\lcup-med-studio\config.json`.
 
