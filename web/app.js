@@ -936,6 +936,7 @@
     const tr = df.triage || {};
     const sel = isSelected("drive", df.id);
     const cls = ["item-card", tr.pinned ? "pinned" : "", sel ? "selected" : ""].filter(Boolean).join(" ");
+    const showAcctChip = df.account_label && String(df.account_label).toLowerCase() !== String(df.subject_tag || "").toLowerCase();
     return `
       <article class="${cls}" data-item-type="drive" data-item-id="${escapeHtml(df.id)}">
         <div class="item-top">
@@ -943,7 +944,7 @@
           ${df.is_new ? `<span class="chip new-badge">NEW</span>` : ""}
           <span class="chip acct">${escapeHtml(df.file_kind)}</span>
           ${subjectChipHtml(df.subject_tag)}
-          <span class="chip acct">${escapeHtml(df.account_label)}</span>
+          ${showAcctChip ? `<span class="chip acct">${escapeHtml(df.account_label)}</span>` : ""}
           ${tr.irrelevant ? `<span class="chip acct">Irrelevant</span>` : ""}
           <span class="item-time">${escapeHtml(relativeTime(df.modified_time))}</span>
         </div>

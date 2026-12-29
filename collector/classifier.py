@@ -331,21 +331,31 @@ def classify_calendar_event(
         start_ts = int(datetime.now(MANILA_TZ).timestamp())
 
     text = f"{title} {description}"
-    low_text = text.lower()
+    low_title = title.lower()
     low_cal = calendar_name.lower()
 
-    subject_tag = match_subject(text, config.subjects, fallback_subject="General")
+    is_holiday_title = bool(re.search(r"\bholiday\b|\bno study\b", low_title))
+    is_personal_routine_title = bool(re.search(r"\bgym\b|\bworkout\b|\bexercise\b|\bhaircut\b|\bcommute\b", low_title))
 
-    if "holiday" in low_cal or "holiday" in calendar_id.lower():
+    if "holiday" in low_cal or "holiday" in calendar_id.lower() or is_holiday_title:
         event_type = "holiday"
         subject_tag = "General"
-    elif any(re.search(pat, low_text) for pat in EXAM_EVENT_PATTERNS):
+    elif is_personal_routine_title:
+        event_type = "personal"
+        subject_tag = "Personal"
+    elif any(re.search(pat, low_title) for pat in EXAM_EVENT_PATTERNS):
         event_type = "exam"
+        subject_tag = match_subject(title, config.subjects, fallback_subject="General")
+        if subject_tag == "General":
+            subject_tag = match_subject(text, config.subjects, fallback_subject="General")
     elif "family" in low_cal:
         event_type = "personal"
-        if subject_tag == "General":
-            subject_tag = "Personal"
-    elif subject_tag != "General" or any(re.search(pat, low_text) for pat in CLASS_EVENT_PATTERNS) or "yl3" in low_cal:
+        subject_tag = match_subject(title, config.subjects, fallback_subject="Personal")
+    elif (
+        (subject_tag := match_subject(title, config.subjects, fallback_subject="General")) != "General"
+        or any(re.search(pat, low_title) for pat in CLASS_EVENT_PATTERNS)
+        or "yl3" in low_cal
+    ):
         event_type = "class"
     else:
         event_type = "personal"

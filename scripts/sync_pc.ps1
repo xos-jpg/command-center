@@ -182,7 +182,12 @@ function Sync-GitRepo {
         Write-Host "[i] $Label has no .git repo yet; skipping." -ForegroundColor DarkGray
         return
     }
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     $upstream = & git -C $RepoPath rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>$null
+    $upstreamExit = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    if ($upstreamExit -ne 0) { $upstream = $null }
     if ($Action -eq "Pull") {
         if (-not $upstream) {
             Write-Host "[i] $Label has no Git remote/upstream configured yet; skipping git pull." -ForegroundColor Yellow
